@@ -1,0 +1,13 @@
+- design
+  - backbone generation
+    - RFdiffusion
+  - inverse folding
+    - ProteinMPNN
+  - structure prediction, scoring & filtering
+- forward folding
+  - ESMFold2
+  - AF2-multimer
+  - Boltz-2
+- mlflow, codeocean
+- developability - xgboost
+- filter candidates with confidence/structural scores like pLDDT, pAE, interface pAE (ipAE), and RMSD
