@@ -1,0 +1,10 @@
+# Shared S3 backend settings for real AWS. Each stack sets its own `key` in its
+# backend "s3" block; this file supplies the rest:
+#   terraform init -backend-config=<path>/backends/aws.s3.tfbackend
+# Credentials come from the environment (AWS_PROFILE, SSO, or CI's OIDC role), never this file.
+# Requires bootstrap/ to have been applied to the target account first.
+
+bucket       = "somebiotech-tfstate"
+region       = "us-east-1"
+use_lockfile = true
+encrypt      = true

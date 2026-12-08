@@ -1,0 +1,65 @@
+# Static checks for infrastructure/: no AWS credentials or Terraform state needed.
+# Plan/apply jobs come later, once real AWS (OIDC) and a remote backend exist.
+name: terraform-checks
+
+on:
+  pull_request:
+    paths:
+      - "infrastructure/**"
+      - ".github/workflows/terraform-checks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infrastructure/**"
+      - ".github/workflows/terraform-checks.yml"
+
+permissions:
+  contents: read
+
+# Actions are pinned to full commit SHAs (tags can be moved); the comment shows the version.
+
+env:
+  TERRAFORM_VERSION: "1.17.3"
+  CHECKOV_VERSION: "3.4.14"
+
+jobs:
+  fmt-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff infrastructure
+
+      # Validate bootstrap/ and every stack under live/ (modules are validated through the
+      # stacks that use them). -backend=false skips the S3 backend, so no state or credentials.
+      - name: terraform validate
+        run: |
+          set -euo pipefail
+          for dir in $(find infrastructure/bootstrap infrastructure/live -name '*.tf' -not -path '*/.terraform/*' -exec dirname {} \; | sort -u); do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
+  checkov:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # Installed from PyPI: the Homebrew build ships without Checkov's Terraform graph checks.
+      - name: Install Checkov
+        run: pip install "checkov==${CHECKOV_VERSION}"
+
+      - name: Checkov
+        run: checkov -d infrastructure --framework terraform --compact --quiet
