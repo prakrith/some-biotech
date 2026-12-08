@@ -1,0 +1,10 @@
+- PacBio SMRTLINK
+  - Revio
+- Illumina Basespace
+  - Next/NovaSeq
+- Azenta EZ amplicon, Sanger, Nanopore
+- Instrument Samplesheet setup
+- Demultiplex and transfer
+  - sequencing-raw
+- Amplicon annotation
+  - sequencing-processed
