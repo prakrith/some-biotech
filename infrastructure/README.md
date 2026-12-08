@@ -40,14 +40,34 @@ terraform plan
 LocalStack runs without persistence, so a restart wipes everything, including the state
 bucket. Repeat from step 1, and delete `bootstrap/terraform.tfstate` first.
 
+## Switching targets (LocalStack ↔ AWS)
+
+The provider target (`localstack_override.tf`) and the backend target (`init -backend-config`)
+are chosen separately, and the backend choice is cached in `.terraform/`. If they disagree,
+Terraform can create real AWS resources while recording them in LocalStack state, and lose
+track of them on the next LocalStack restart. When switching, always:
+
+```sh
+rm -rf .terraform
+terraform init -backend-config=../../../backends/<target>.s3.tfbackend
+```
+
 ## Moving to real AWS
 
 1. Set `name_prefix` (and the bucket name in `backends/*.s3.tfbackend`) to a final, globally
    unique value. Bucket names can't be changed later.
-2. Delete every `localstack_override.tf`.
+2. Delete every `localstack_override.tf`, and add `allowed_account_ids = ["<account id>"]` to
+   each `providers.tf` so Terraform refuses to run against any other account.
 3. Authenticate (`aws sso login` / `AWS_PROFILE`).
-4. Apply `bootstrap/`. Optionally migrate its state into the bucket (see `bootstrap/versions.tf`).
-5. For each stack: `terraform init -reconfigure -backend-config=../../../backends/aws.s3.tfbackend`, then plan/apply.
+4. Apply `bootstrap/`. Wait ~15 minutes (AWS guidance after first enabling versioning)
+   before migrating its state or running any stack against the new bucket.
+5. For each stack: `rm -rf .terraform`, then
+   `terraform init -backend-config=../../../backends/aws.s3.tfbackend`, then plan/apply.
+6. Protect the state bucket on the AWS side (SCP or bucket policy denying `s3:DeleteBucket`,
+   `s3:PutBucketVersioning`, `s3:DeleteBucketPolicy` except for a break-glass role).
+   `prevent_destroy` only guards resources still in the code: deleting the module block from
+   `bootstrap/` would let Terraform remove the bucket policy and suspend versioning before
+   the (non-empty) bucket deletion fails.
 
 ## Checks
 

@@ -10,8 +10,15 @@ module "ngs_raw" {
     data_class = "raw-sequencing"
   }
 
-  # Raw runs are write-once and can't be regenerated: lock each version for 30 days.
-  # GOVERNANCE leaves an escape hatch for principals with s3:BypassGovernanceRetention.
+  # Raw runs can't be regenerated: lock each object *version* for 30 days.
+  # Object Lock protects versions, not keys. A new PUT to the same key still becomes the
+  # current version, and a plain DELETE adds a delete marker that hides the object. The
+  # locked original survives as a noncurrent version (expired 90 days after it stops
+  # being current). Enforcing true write-once keys (conditional-write bucket policy,
+  # deletes limited to a recovery role) is deferred to the transfer stack, once the
+  # upload tool is known.
+  # GOVERNANCE: admins with s3:BypassGovernanceRetention can still delete locked versions
+  # by explicitly passing the bypass flag (accepted).
   object_lock = {
     mode = "GOVERNANCE"
     days = 30

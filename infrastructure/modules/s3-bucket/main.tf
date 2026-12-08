@@ -7,8 +7,9 @@ resource "aws_s3_bucket" "this" {
   bucket = var.bucket_name
   tags   = var.tags
 
-  # Must be set for an Object Lock configuration to be attached. Changing it later
-  # forces Terraform to replace the bucket (blocked by prevent_destroy below).
+  # Must be true for an Object Lock configuration to be attached. Enabling it on an
+  # existing bucket is an in-place update but irreversible in AWS; switching it back to
+  # false forces Terraform to replace the bucket (blocked by prevent_destroy below).
   object_lock_enabled = var.object_lock != null
 
   # Every bucket created through this module is protected from `terraform destroy`.
