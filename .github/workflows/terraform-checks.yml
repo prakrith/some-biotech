@@ -34,11 +34,12 @@ jobs:
       - name: terraform fmt
         run: terraform fmt -check -recursive -diff infrastructure
 
-      # Validate every stack under live/ (modules are validated through the stacks that use them).
+      # Validate bootstrap/ and every stack under live/ (modules are validated through the
+      # stacks that use them). -backend=false skips the S3 backend, so no state or credentials.
       - name: terraform validate
         run: |
           set -euo pipefail
-          for dir in $(find infrastructure/live -name '*.tf' -not -path '*/.terraform/*' -exec dirname {} \; | sort -u); do
+          for dir in $(find infrastructure/bootstrap infrastructure/live -name '*.tf' -not -path '*/.terraform/*' -exec dirname {} \; | sort -u); do
             echo "::group::$dir"
             terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$dir" validate

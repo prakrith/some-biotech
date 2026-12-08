@@ -8,13 +8,11 @@ terraform {
     }
   }
 
-  # No backend block yet: state is local (terraform.tfstate, gitignored).
-  # Once bootstrap/ exists, switch to:
-  #
-  # backend "s3" {
-  #   bucket       = "somebiotech-tfstate"
-  #   key          = "prod/ngs-data.tfstate"
-  #   region       = "us-east-1"
-  #   use_lockfile = true
-  # }
+  # Partial backend config: the state key is fixed here; bucket, region and endpoints
+  # come from a shared file chosen at init time:
+  #   terraform init -backend-config=../../../backends/localstack.s3.tfbackend
+  #   terraform init -backend-config=../../../backends/aws.s3.tfbackend
+  backend "s3" {
+    key = "prod/ngs-data.tfstate"
+  }
 }
