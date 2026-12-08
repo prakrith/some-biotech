@@ -17,6 +17,7 @@ module "ngs_raw" {
     days = 30
   }
 
-  # TODO: decide on archival. Example: move run data to Glacier Instant Retrieval after 90 days.
-  # transitions = [{ days = 90, storage_class = "GLACIER_IR" }]
+  # Runs are read heavily for the first weeks (demux, analysis), then rarely. Glacier IR is
+  # ~70% cheaper to store with millisecond reads; its 90-day minimum matches this timing.
+  transitions = [{ days = 90, storage_class = "GLACIER_IR" }]
 }

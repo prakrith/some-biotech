@@ -112,6 +112,11 @@ resource "aws_s3_bucket_policy" "this" {
 resource "aws_s3_bucket_lifecycle_configuration" "this" {
   bucket = aws_s3_bucket.this.id
 
+  # Don't transition objects under 128 KB (run folders hold many small files, where
+  # per-object transition fees and minimum billable sizes outweigh savings). This is the
+  # AWS default; set explicitly so it's visible.
+  transition_default_minimum_object_size = "all_storage_classes_128K"
+
   rule {
     id     = "default"
     status = "Enabled"
