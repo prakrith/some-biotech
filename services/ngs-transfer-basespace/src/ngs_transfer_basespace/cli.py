@@ -26,25 +26,12 @@ from botocore.config import Config
 from .basespace import BaseSpace
 from .errors import PermanentError, TransientError
 from .ids import Overrides, require_run_id
+from .logs import setup_logging
 from .plan import manifest_key, plan_project, plan_run, unit_prefix
 from .transfer import BaseSpaceOpener, run_plan
 from .uploader import Uploader
 
 log = logging.getLogger("ngs_transfer_basespace")
-
-_STD = set(vars(logging.makeLogRecord({})))
-
-
-class JsonFormatter(logging.Formatter):
-    """One JSON object per line (CloudWatch Logs Insights can query the fields)."""
-
-    def format(self, record: logging.LogRecord) -> str:
-        out = {"level": record.levelname, "msg": record.getMessage(), "logger": record.name}
-        out.update({k: v for k, v in vars(record).items() if k not in _STD})
-        if record.exc_info:
-            out["exc"] = self.formatException(record.exc_info)
-        return json.dumps(out, default=str)
-
 
 def _bool(v: str) -> bool:
     if v.lower() in ("true", "1", "yes"):
@@ -93,10 +80,7 @@ def check_existing_manifest(s3, bucket: str, key: str, include_bcl: bool) -> Non
 
 
 def main(argv: list[str] | None = None) -> int:
-    handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(JsonFormatter())
-    logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
-    logging.getLogger("botocore").setLevel(logging.WARNING)
+    setup_logging()
 
     args = parse_args(argv)
     try:

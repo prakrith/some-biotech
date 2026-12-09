@@ -120,10 +120,22 @@ source into S3 (PutObject up to 16 MiB, multipart above; no local disk), several
   in us-east-1, so bulk traffic goes through the gateway endpoint; API calls go out via the
   task's public IP.
 
-Trigger: phase 1 is a manual `aws batch submit-job`. Phase 2: EventBridge Scheduler → a small
-Lambda that lists completed BaseSpace runs, reads the `NGSR` ID from each run's sample sheet,
-skips units whose manifest exists, and submits jobs. The BaseSpace API reference documents no
-webhooks, so polling is the only option.
+Trigger: EventBridge Scheduler runs a poller Lambda hourly (`poller.tf`); manual
+`aws batch submit-job` still works. The BaseSpace API reference documents no webhooks, so
+polling is the only option. Each poll:
+
+- lists runs created in the last 14 days and skips runs BaseSpace is still receiving;
+- reads the run's `SampleSheet.csv`: `RunName` must be an `NGSR` ID (else "not a LIMS run");
+- run unit: submitted unless its manifest exists or a job with the same name
+  (`NGSR001-bs-run-<id>`) is queued, running or failed;
+- project units: from `[Cloud_Data] ProjectName`, matched to BaseSpace projects by exact name,
+  submitted once every dataset is `Completed` and there are at least as many datasets as the
+  sheet assigns samples. This "FASTQ generation finished" test is checked only against the
+  trial data (CLI-uploaded datasets), not a real BaseSpace FASTQ generation run.
+- FAILED jobs aren't resubmitted automatically; resubmit by hand after fixing the cause.
+
+The poller can only read the token, HEAD manifests, and submit/list jobs; it can't write to
+ngs-raw.
 
 PacBio: same keys, rules and manifest. If its uploader runs outside AWS (e.g. next to an
 on-prem SMRT Link server), it can assume its role through IAM Roles Anywhere instead of
@@ -149,7 +161,9 @@ role, not the bucket; ngs-raw's bucket policy only holds denies (TLS, write-once
 
 ## Open / deferred
 
-- Event-driven trigger (phase 2 poller).
+- Alerting on failed jobs and runs stuck "not ready" for days (EventBridge rule on Batch job
+  state change → SNS).
+- Choosing BCLs per run (e.g. a LIMS field) instead of always off in the poller.
 - LIMS lookup: the job currently trusts the IDs in the sample sheet (format-checked). Later,
   confirm NGSR/BSMP against Benchling and write the S3 location back to the run entity.
 - Re-demux handling beyond "new source unit".

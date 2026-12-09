@@ -121,6 +121,20 @@ class BaseSpace:
         for f in self._paged(f"v2/runs/{run_id}/files", params):
             yield _source_file(f)
 
+    def recent_runs(self) -> Iterator[dict]:
+        """Runs visible to the token, newest first (v2: includes V1Pre3Id, Status,
+        DateUploadCompleted)."""
+        yield from self._paged("v2/runs", {"sortby": "DateCreated", "sortdir": "Desc"})
+
+    def run_root_files(self, run_id: str) -> Iterator[SourceFile]:
+        """Top-level run files only (SampleSheet.csv, RunInfo.xml, ...)."""
+        params = {"directory": "/", "recursive": "false", "filehrefcontentresolution": "true"}
+        for f in self._paged(f"v2/runs/{run_id}/files", params):
+            yield _source_file(f)
+
+    def projects(self) -> Iterator[dict]:
+        yield from self._paged("v2/projects")
+
     def project_datasets(self, project_id: str) -> Iterator[dict]:
         yield from self._paged(f"v2/projects/{project_id}/datasets")
 

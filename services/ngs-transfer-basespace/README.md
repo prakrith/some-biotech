@@ -69,6 +69,28 @@ Image (build context is the repo root; see `.dockerignore`):
 docker build -f services/ngs-transfer-basespace/Dockerfile -t ngs-transfer-basespace .
 ```
 
+## Poller (Lambda)
+
+`ngs_transfer_basespace.poller.handler` runs hourly (EventBridge Scheduler) and submits a Batch
+job for each run/project that's ready and not yet transferred. Rules: notes/ngs-raw-layout.md.
+It imports nothing that needs `awscrt`, so its package is small:
+
+```sh
+./scripts/build-poller.sh          # → dist/poller.zip (arm64, Python 3.13, reproducible)
+```
+
+Try it locally against real BaseSpace without submitting anything (`DRY_RUN=true`):
+
+```sh
+# with the LocalStack environment from above
+JOB_QUEUE=ngs-transfer-basespace JOB_DEFINITION=ngs-transfer-basespace DRY_RUN=true \
+  LOOKBACK_DAYS=2000 OVERRIDES=../../lims/fixtures/basespace-trial.yaml \
+  uv run python -c 'from ngs_transfer_basespace.poller import handler; print(handler({}, None))'
+```
+
+`OVERRIDES` is a path inside the package (`fixtures/basespace-trial.yaml` when deployed); the
+submitted job gets the same file under `/app/`.
+
 ## Running on AWS Batch
 
 ```sh

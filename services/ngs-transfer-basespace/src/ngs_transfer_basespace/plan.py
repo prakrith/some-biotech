@@ -81,19 +81,55 @@ def _check_unique(tasks: list[FileTask]) -> None:
         raise PermanentError(f"{len(dupes)} source files map to the same key, e.g. {dupes[0]!r}")
 
 
-def parse_samplesheet_run_name(text: str) -> str | None:
-    """[Header] RunName from a v1 or v2 Illumina sample sheet."""
-    section = None
+@dataclass
+class SampleSheet:
+    run_name: str | None
+    samples: list[str]  # unique Sample_IDs, in order
+    projects: dict[str, str]  # Sample_ID -> BaseSpace project name (may be empty)
+
+
+# Sections holding one row per sample: v2 BCL Convert / cloud, v1 [Data].
+_SAMPLE_SECTIONS = {"bclconvert_data", "cloud_data", "data"}
+_PROJECT_COLUMNS = ("projectname", "sample_project")
+
+
+def parse_samplesheet(text: str) -> SampleSheet:
+    """Run name, samples and sample -> project from a v1 or v2 Illumina sample sheet.
+
+    v2: [Header] RunName, [BCLConvert_Data] Sample_ID, [Cloud_Data] Sample_ID,ProjectName.
+    v1: [Header] Experiment Name, [Data] Sample_ID,...,Sample_Project.
+    """
+    run_name = None
+    samples: dict[str, None] = {}
+    projects: dict[str, str] = {}
+    section, header = None, None
     for row in csv.reader(io.StringIO(text)):
-        if not row or not any(c.strip() for c in row):
+        cells = [c.strip() for c in row]
+        if not any(cells):
             continue
-        first = row[0].strip()
+        first = cells[0]
         if first.startswith("[") and first.endswith("]"):
-            section = first[1:-1].lower()
+            section, header = first[1:-1].lower(), None
             continue
-        if section == "header" and first.lower() in ("runname", "experiment name") and len(row) > 1:
-            return row[1].strip() or None
-    return None
+        if section == "header" and first.lower() in ("runname", "experiment name"):
+            run_name = (cells[1] if len(cells) > 1 else "") or None
+        elif section in _SAMPLE_SECTIONS:
+            if header is None:
+                header = [c.lower() for c in cells]
+                continue
+            rec = dict(zip(header, cells, strict=False))
+            sid = rec.get("sample_id")
+            if not sid:
+                continue
+            samples[sid] = None
+            project = next((rec[c] for c in _PROJECT_COLUMNS if rec.get(c)), None)
+            if project:
+                projects[sid] = project
+    return SampleSheet(run_name, list(samples), projects)
+
+
+def parse_samplesheet_run_name(text: str) -> str | None:
+    return parse_samplesheet(text).run_name
 
 
 # Run statuses that mean files may still be arriving (BaseSpace API reference, runs).

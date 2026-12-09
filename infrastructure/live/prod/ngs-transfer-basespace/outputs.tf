@@ -22,3 +22,8 @@ output "job_role_arn" {
   description = "IAM role the transfer runs as."
   value       = aws_iam_role.job.arn
 }
+
+output "poller_function" {
+  description = "Poller Lambda (invoke manually with aws lambda invoke)."
+  value       = aws_lambda_function.poller.function_name
+}

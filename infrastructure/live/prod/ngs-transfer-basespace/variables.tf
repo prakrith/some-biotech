@@ -50,3 +50,33 @@ variable "job_timeout_hours" {
   type        = number
   default     = 48
 }
+
+variable "poller_package" {
+  description = "Path to the poller Lambda zip, built by services/ngs-transfer-basespace/scripts/build-poller.sh."
+  type        = string
+  default     = "../../../../services/ngs-transfer-basespace/dist/poller.zip"
+}
+
+variable "poller_schedule" {
+  description = "EventBridge Scheduler expression for the poller."
+  type        = string
+  default     = "rate(1 hour)"
+}
+
+variable "poller_lookback_days" {
+  description = "Only runs created within this many days are considered."
+  type        = number
+  default     = 14
+}
+
+variable "poller_dry_run" {
+  description = "Log the jobs the poller would submit instead of submitting them."
+  type        = bool
+  default     = false
+}
+
+variable "poller_overrides" {
+  description = "ID override file inside the poller package (and under /app in the image), e.g. fixtures/basespace-trial.yaml. Trial data only."
+  type        = string
+  default     = ""
+}
