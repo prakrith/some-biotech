@@ -84,7 +84,8 @@ class _PartHasher:
 
     def etag(self) -> tuple[str, int]:
         digests = list(self.digests)
-        if self.filled:
+        if self.filled or not digests:
+            # Last partial part; or an empty object, which is uploaded as one empty part.
             digests.append(self.current.digest())
         return hashlib.md5(b"".join(digests), usedforsecurity=False).hexdigest(), len(digests)
 

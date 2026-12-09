@@ -65,3 +65,9 @@ def test_unknown_part_size_is_unverified_not_failed():
     check = SourceEtagCheck(multipart_etag(data, 7_000_000), len(data))  # non-MiB parts
     feed(check, data)
     assert check.result(hashlib.md5(data).hexdigest()) is None
+
+
+def test_empty_object_single_part_etag():
+    # Real case: an empty qsub.stdout.txt in BaseSpace has ETag md5(md5(b""))-1.
+    check = SourceEtagCheck('"59adb24ef3cdbe0297f05b395827453f-1"', 0)
+    assert check.result(hashlib.md5(b"").hexdigest()) is True
