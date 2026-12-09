@@ -1,5 +1,6 @@
-# Long-lived NGS data buckets shared across projects (BaseSpace transfer, amplicon
-# annotation, ...). Project-specific IAM/compute lives in each project's own stack.
+# Long-lived NGS data shared across projects (BaseSpace transfer, amplicon annotation, ...):
+# the ngs-raw bucket here, the transfer status table in transfers.tf. Project-specific
+# IAM/compute lives in each project's own stack.
 
 module "ngs_raw" {
   source = "../../../modules/s3-bucket"
