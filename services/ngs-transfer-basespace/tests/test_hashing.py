@@ -48,9 +48,10 @@ def test_multipart_etag_verified():
 def test_single_part_etag_mismatch_is_definite():
     data = os.urandom(1000)
     etag = multipart_etag(data, 5 * MIB)  # "<md5 of md5>-1"
+    corrupt = data[:-1] + bytes([data[-1] ^ 0xFF])  # always differs from data
     check = SourceEtagCheck(etag, len(data))
-    feed(check, data[:-1] + b"x")
-    assert check.result(hashlib.md5(data[:-1] + b"x").hexdigest()) is False
+    feed(check, corrupt)
+    assert check.result(hashlib.md5(corrupt).hexdigest()) is False
 
 
 def test_plain_md5_etag():
