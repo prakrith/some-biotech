@@ -1,0 +1,49 @@
+# Lint and test the BaseSpace transfer service. LocalStack-backed tests skip here (no
+# LocalStack in CI); run them locally (services/ngs-transfer-basespace/README.md).
+name: ngs-transfer-basespace
+
+on:
+  pull_request:
+    paths:
+      - "services/ngs-transfer-basespace/**"
+      - "lims/fixtures/**"
+      - ".github/workflows/ngs-transfer-basespace.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/ngs-transfer-basespace/**"
+      - "lims/fixtures/**"
+      - ".github/workflows/ngs-transfer-basespace.yml"
+
+permissions:
+  contents: read
+
+# Actions are pinned to full commit SHAs (tags can be moved); the comment shows the version.
+
+env:
+  UV_VERSION: "0.13.10"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/ngs-transfer-basespace
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        run: pip install "uv==${UV_VERSION}"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Test
+        run: uv run pytest -q

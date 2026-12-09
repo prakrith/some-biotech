@@ -1,0 +1,149 @@
+"""Map a BaseSpace run or project to ngs-raw keys (notes/ngs-raw-layout.md).
+
+    <NGSR id>/bs-run-<id>/<path in run>                 (Data/ only with include_bcl)
+    <NGSR id>/bs-project-<id>/<fastq file>              biosample FASTQ datasets, flat
+    <NGSR id>/bs-project-<id>/<dataset name>/<path>     any other dataset
+    <NGSR id>/bs-<unit>-<id>/_transfer/manifest.json    written last
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import posixpath
+from collections import Counter
+from dataclasses import dataclass, field
+
+from .basespace import BaseSpace, SourceFile
+from .errors import PermanentError
+from .ids import Overrides, fastq_sample_name, require_run_id
+
+MANIFEST_DIR = "_transfer"
+BCL_PREFIX = "Data/"
+
+
+@dataclass(frozen=True)
+class FileTask:
+    source: SourceFile
+    key: str
+    biosample: str | None = None
+
+
+@dataclass
+class Plan:
+    run_id: str
+    unit: str  # "run" | "project"
+    source_id: str
+    source_name: str
+    prefix: str  # <NGSR>/bs-<unit>-<id>
+    tasks: list[FileTask] = field(default_factory=list)
+    excluded: int = 0  # files skipped by options (BCLs)
+
+    @property
+    def manifest_key(self) -> str:
+        return f"{self.prefix}/{MANIFEST_DIR}/manifest.json"
+
+    def biosamples(self) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for t in self.tasks:
+            if t.biosample:
+                out.setdefault(t.biosample, []).append(t.key.removeprefix(self.prefix + "/"))
+        return {k: sorted(v) for k, v in sorted(out.items())}
+
+
+def safe_relpath(path: str) -> str:
+    """Reject paths that would escape the source-unit folder or hit reserved names."""
+    norm = posixpath.normpath(path)
+    if (
+        not path
+        or path.startswith("/")
+        or norm != path
+        or norm.startswith("../")
+        or norm == ".."
+        or norm.split("/")[0] == MANIFEST_DIR
+    ):
+        raise PermanentError(f"unsafe or reserved source path: {path!r}")
+    return norm
+
+
+def _check_unique(tasks: list[FileTask]) -> None:
+    dupes = [k for k, n in Counter(t.key for t in tasks).items() if n > 1]
+    if dupes:
+        raise PermanentError(f"{len(dupes)} source files map to the same key, e.g. {dupes[0]!r}")
+
+
+def parse_samplesheet_run_name(text: str) -> str | None:
+    """[Header] RunName from a v1 or v2 Illumina sample sheet."""
+    section = None
+    for row in csv.reader(io.StringIO(text)):
+        if not row or not any(c.strip() for c in row):
+            continue
+        first = row[0].strip()
+        if first.startswith("[") and first.endswith("]"):
+            section = first[1:-1].lower()
+            continue
+        if section == "header" and first.lower() in ("runname", "experiment name") and len(row) > 1:
+            return row[1].strip() or None
+    return None
+
+
+def plan_run(
+    bs: BaseSpace,
+    source_id: str,
+    run_id: str,
+    overrides: Overrides,
+    include_bcl: bool,
+    read_text,  # (SourceFile) -> str, used to read SampleSheet.csv
+) -> Plan:
+    require_run_id(run_id)
+    meta = bs.run(source_id)
+    files = list(bs.run_files(source_id))
+
+    expected = overrides.run_by_basespace_run.get(source_id)
+    if expected is None:
+        sheet = next((f for f in files if f.path == "SampleSheet.csv"), None)
+        if sheet is None:
+            raise PermanentError(f"run {source_id} has no SampleSheet.csv to read the NGSR ID from")
+        expected = parse_samplesheet_run_name(read_text(sheet))
+    if expected != run_id:
+        raise PermanentError(
+            f"run {source_id} belongs to {expected!r} (sample sheet RunName / override), "
+            f"not {run_id!r}"
+        )
+
+    plan = Plan(run_id, "run", source_id, meta.get("Name", ""), f"{run_id}/bs-run-{source_id}")
+    for f in files:
+        rel = safe_relpath(f.path)
+        if rel.startswith(BCL_PREFIX) and not include_bcl:
+            plan.excluded += 1
+            continue
+        plan.tasks.append(FileTask(f, f"{plan.prefix}/{rel}"))
+    _check_unique(plan.tasks)
+    return plan
+
+
+def plan_project(bs: BaseSpace, source_id: str, run_id: str, overrides: Overrides) -> Plan:
+    require_run_id(run_id)
+    expected = overrides.run_by_basespace_project.get(source_id)
+    if expected is not None and expected != run_id:
+        raise PermanentError(f"project {source_id} belongs to {expected!r}, not {run_id!r}")
+
+    meta = bs.project(source_id)
+    plan = Plan(
+        run_id, "project", source_id, meta.get("Name", ""), f"{run_id}/bs-project-{source_id}"
+    )
+    for ds in bs.project_datasets(source_id):
+        files = list(bs.dataset_files(ds["Id"]))
+        samples = {fastq_sample_name(posixpath.basename(f.path)) for f in files}
+        is_biosample = bool(files) and None not in samples and len(samples) == 1
+        for f in files:
+            rel = safe_relpath(f.path)
+            if is_biosample:
+                sample = fastq_sample_name(posixpath.basename(rel))
+                bsmp = overrides.biosample_for(sample)
+                plan.tasks.append(FileTask(f, f"{plan.prefix}/{posixpath.basename(rel)}", bsmp))
+            else:
+                folder = safe_relpath(ds["Name"].replace("/", "_"))
+                plan.tasks.append(FileTask(f, f"{plan.prefix}/{folder}/{rel}"))
+    _check_unique(plan.tasks)
+    return plan
