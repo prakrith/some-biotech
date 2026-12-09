@@ -79,8 +79,11 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
   }
 }
 
-# Deny any request that isn't over TLS.
-data "aws_iam_policy_document" "tls_only" {
+# Bucket policy: deny any request that isn't over TLS, plus caller-supplied statements
+# (e.g. write-once rules). Grants belong on IAM roles, not here.
+data "aws_iam_policy_document" "this" {
+  source_policy_documents = var.extra_policy_documents
+
   statement {
     sid     = "DenyInsecureTransport"
     effect  = "Deny"
@@ -105,7 +108,7 @@ data "aws_iam_policy_document" "tls_only" {
 
 resource "aws_s3_bucket_policy" "this" {
   bucket = aws_s3_bucket.this.id
-  policy = data.aws_iam_policy_document.tls_only.json
+  policy = data.aws_iam_policy_document.this.json
 
   depends_on = [aws_s3_bucket_public_access_block.this]
 }
