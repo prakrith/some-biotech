@@ -1,4 +1,4 @@
-# Fake registry records for the BaseSpace trial account (data shared by Illumina).
+# Fake registry records for the demo run and project in the BaseSpace trial account.
 # The trial run doesn't carry LIMS IDs, so the transfer takes this file as an override:
 # it supplies the NGSR ID and maps each FASTQ sample name to a BSMP ID.
 # In production the IDs come from the sample sheet (RunName, Sample_ID) and this isn't needed.
@@ -12,6 +12,7 @@ sequencing_runs:
     basespace_project_id: "378853479"
 
 # FASTQ sample name as it appears in BaseSpace (file name before _S<n>_L<lane>_) -> Biosample ID.
+# All of these Biosamples belong to NGSR001.
 biosamples:
   Exp01-01-Human-1000-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP001
   Exp01-02-Human-1000-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP002

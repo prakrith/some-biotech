@@ -17,7 +17,7 @@
 - Biopanning Sample
 - DMS Sample
 - Sequencing Run
-- Biosample (sequencing library; FASTQ name)
+- Biosample (one library on one sequencing run; FASTQ name)
 - Transfection
 - Purification
 - PBMC

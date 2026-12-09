@@ -30,12 +30,15 @@ NGSR001/bs-project-378853479/_transfer/manifest.json
 - **No platform at the top.** The run ID is the org's ID and works for every platform. The
   platform is in the LIMS record, the source-unit prefix and the manifest.
 - **One run can have several source units** (run folder + FASTQ project, a re-demux into a
-  new project, PacBio cells/projects). Each is transferred and verified independently.
+  new project; PacBio units are defined with the PacBio transfer). Each is transferred and
+  verified independently.
 - **Biosamples**: the lab sets the sample sheet `Sample_ID` to the LIMS Biosample registry ID
   (`BSMP###`), so demultiplexed FASTQ names start with it. The manifest maps biosample → files.
-  A biosample sequenced on several runs is found through the LIMS links, not the key path.
+  Each Biosample belongs to one run; re-sequencing a library is a new Biosample linked to the
+  same experimental sample (`lims/README.md`).
 - **BCLs** (`bs-run-*/Data/`) are copied only when the job is asked to (`--include-bcl`).
-  They're most of a run's size and are only needed to demultiplex again.
+  In the trial run they're 27.6 of 28.6 GB, and they're only needed to regenerate FASTQs
+  (e.g. re-demultiplexing with a corrected sample sheet).
 - Platform-specific notes: BaseSpace FASTQ datasets whose files are FASTQs are written flat;
   everything else in a project keeps `<dataset name>/` in front. The job fails before writing
   anything if two source files map to the same key.
@@ -48,12 +51,16 @@ NGSR001/bs-project-378853479/_transfer/manifest.json
    - `DeleteObject`/`DeleteObjectVersion` for everyone except a break-glass role.
 
    A correction is a new source unit (e.g. re-demux → new project → new folder), or a
-   break-glass delete followed by a re-transfer. Lifecycle rules are not affected.
+   break-glass delete followed by a re-transfer. Lifecycle rules still run: AWS states a
+   bucket policy can't prevent lifecycle deletions or transitions (S3 User Guide, "Managing
+   the lifecycle of objects").
 2. **Uploader requirements.** Every PUT and CompleteMultipartUpload sends `If-None-Match: *`.
-   boto3's managed transfers (`upload_file`/`upload_fileobj`), `aws s3 cp` and `aws s3 sync`
-   don't (s3transfer 0.19 has no `IfNoneMatch` in its allowed upload args), so they can't write
-   to ngs-raw. `CopyObject` into the bucket stops working too (AWS docs). Check DataSync and
-   SMRT Link's own S3 export before relying on them.
+   - boto3 managed transfers (`upload_file`/`upload_fileobj`) can't: `IfNoneMatch` isn't in
+     s3transfer 0.19's allowed upload args. Use the low-level calls, as this job does.
+   - `aws s3 cp` sends it only with `--no-overwrite` (seen in a CLI 2.42.5 `--debug` trace for
+     PutObject; the multipart path wasn't checked). Without the flag it can't write here.
+   - `CopyObject` into the bucket stops working (AWS docs on enforcing conditional writes).
+   - DataSync and SMRT Link's own S3 export: not checked.
 3. **Idempotent resume.** On `412 Precondition Failed` (key exists), or when a HEAD finds the
    key, the job re-hashes the source and compares with the stored object: same checksum = skip,
    different = fail loudly. Nothing is ever overwritten.
@@ -63,12 +70,15 @@ NGSR001/bs-project-378853479/_transfer/manifest.json
      `HeadObject` with checksum mode.
    - **MD5** computed by the job while streaming and stored in the manifest (what `md5sum -c`,
      SRA and collaborators use).
-   - **Source checksum**, checked when the source exposes one. BaseSpace's file `ETag` is
-     Illumina's S3 multipart ETag with the `-N` suffix stripped (checked: `RunInfo.xml` =
-     md5 of its md5; an 839 MB FASTQ matched with 5 MiB parts). The job recomputes it.
+   - **Source checksum**, checked when the source exposes one. In the trial account,
+     BaseSpace's file `ETag` is Illumina's S3 multipart ETag with the `-N` suffix stripped
+     (checked on two files: `RunInfo.xml` = md5 of its md5; an 839 MB FASTQ matched with
+     5 MiB parts). The job recomputes it.
 5. **Manifest last.** `_transfer/manifest.json` is written after every file is verified. Its
-   presence means the source unit is complete; consumers should key off it (EventBridge rule
-   on `Object Created` with key suffix `_transfer/manifest.json`), never off individual files.
+   presence means the source unit is complete; consumers should key off it, never off
+   individual files. Planned trigger: an EventBridge rule on `Object Created` with a key
+   `suffix` filter (EventBridge supports suffix matching). Needs EventBridge enabled on
+   ngs-raw (not done yet); check the pattern against a real event.
 
 ### Manifest (v1)
 
@@ -90,28 +100,32 @@ NGSR001/bs-project-378853479/_transfer/manifest.json
 ```
 
 `status` is `uploaded` or `already_present` (resume). `etag_verified` is `false` when the
-part size couldn't be determined, never omitted.
+job couldn't check it (no source ETag, or the part size couldn't be determined); a definite
+mismatch fails the file instead. Never omitted.
 
 ## What runs a transfer
 
 **AWS Batch on Fargate**, one job per source unit. The container streams each file from the
-source into an S3 multipart upload (no local disk), several files at a time.
+source into S3 (PutObject up to 16 MiB, multipart above; no local disk), several files at a time.
 
-- Runs range from tens of GB (this NextSeq run: 28.6 GB, 12.8k files) to multiple TB
-  (NovaSeq X). Lambda's 15-minute limit rules it out for whole units.
+- The trial NextSeq run is 28.6 GB in 12.8k files; higher-output instruments produce larger
+  runs. A unit can take hours to copy, and Lambda stops at 15 minutes.
 - Batch gives a queue, retries, per-job parameters and logs, and costs nothing when idle.
 - Rejected: Lambda + Step Functions Distributed Map per file (works, more moving parts),
-  ECS scheduled task (no queue/retries), always-on EC2.
+  ECS scheduled task (no job queue), always-on EC2.
 - Networking: shared `live/prod/network` VPC, public subnets with no inbound access, an S3
-  gateway endpoint, no NAT. BaseSpace serves files from Illumina's S3 bucket in us-east-1, so
-  bulk traffic goes through the gateway endpoint; API calls go out via the task's public IP.
+  gateway endpoint, no NAT. In the trial (US) account, file URLs point to Illumina's S3 bucket
+  in us-east-1, so bulk traffic goes through the gateway endpoint; API calls go out via the
+  task's public IP.
 
 Trigger: phase 1 is a manual `aws batch submit-job`. Phase 2: EventBridge Scheduler → a small
-Lambda that lists completed BaseSpace runs, reads the `NGSR` ID from the run name, skips units
-whose manifest exists, and submits jobs. (I found no BaseSpace webhook to use instead; unverified.)
+Lambda that lists completed BaseSpace runs, reads the `NGSR` ID from each run's sample sheet,
+skips units whose manifest exists, and submits jobs. The BaseSpace API reference documents no
+webhooks, so polling is the only option.
 
-PacBio (SMRT Link usually runs on-prem): same keys, rules and manifest. If the uploader runs
-on-prem, it assumes its role through IAM Roles Anywhere instead of running in Batch.
+PacBio: same keys, rules and manifest. If its uploader runs outside AWS (e.g. next to an
+on-prem SMRT Link server), it can assume its role through IAM Roles Anywhere instead of
+running in Batch.
 
 ## IAM pattern
 
@@ -122,7 +136,8 @@ role, not the bucket; ngs-raw's bucket policy only holds denies (TLS, write-once
   - `s3:PutObject`, `s3:GetObject`, `s3:AbortMultipartUpload`, `s3:ListMultipartUploadParts`
     on `ngs-raw/NGSR*/<system>-*` (e.g. `NGSR*/bs-*`), so each source can only write its own
     source units.
-  - `s3:ListBucket` on the bucket (needed for HEAD to return 404 rather than 403).
+  - `s3:ListBucket` on the bucket: without it, HEAD on a missing key returns 403, not 404
+    (HeadObject API docs).
   - `secretsmanager:GetSecretValue` on its own source credential.
   - No deletes, retention, legal-hold or governance-bypass permissions.
 - **Execution role**: pull the image from ECR, write CloudWatch logs.
@@ -136,5 +151,5 @@ role, not the bucket; ngs-raw's bucket policy only holds denies (TLS, write-once
 - LIMS lookup: the job currently trusts the IDs in the sample sheet (format-checked). Later,
   confirm NGSR/BSMP against Benchling and write the S3 location back to the run entity.
 - Re-demux handling beyond "new source unit".
-- LocalStack doesn't fully evaluate bucket-policy conditions, so write-once enforcement is
-  only proven on real AWS (unverified there: nothing has been applied).
+- Write-once enforcement is untested: LocalStack Pro 2026.11 (with `ENFORCE_IAM=1`) didn't
+  apply the bucket-policy denies at all, and nothing has been applied to real AWS.
