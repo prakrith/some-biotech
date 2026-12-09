@@ -12,7 +12,7 @@ infrastructure/
 ├── backends/              # shared S3 backend settings: localstack / aws
 └── live/
     └── prod/
-        ├── ngs-data/                 # long-lived NGS buckets (ngs-raw, write-once policy)
+        ├── ngs-data/                 # long-lived NGS buckets (ngs-raw)
         ├── network/                  # shared VPC: public subnets, S3 gateway endpoint, no NAT
         └── ngs-transfer-basespace/   # BaseSpace → ngs-raw: Batch job, poller Lambda, IAM
 ```

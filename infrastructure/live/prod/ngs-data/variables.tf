@@ -15,9 +15,3 @@ variable "name_prefix" {
   type        = string
   default     = "somebiotech"
 }
-
-variable "break_glass_role_name" {
-  description = "IAM role allowed to delete objects in ngs-raw (recovery only). Created outside this stack; the policy only matches its ARN."
-  type        = string
-  default     = "ngs-raw-break-glass"
-}

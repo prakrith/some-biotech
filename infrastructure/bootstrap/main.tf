@@ -3,8 +3,6 @@
 #
 # Reuses the org-standard bucket module: private, encrypted, TLS-only, versioned (so a
 # corrupted or bad state file can be rolled back), and protected by prevent_destroy.
-# No Object Lock: Terraform overwrites state files constantly, and old versions are
-# already kept by versioning.
 
 module "tfstate" {
   source = "../modules/s3-bucket"
