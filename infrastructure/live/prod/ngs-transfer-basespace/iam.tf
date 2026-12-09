@@ -1,5 +1,5 @@
 # Two roles, both owned by this stack. Grants live here, not in ngs-raw's bucket policy
-# (which only holds denies: TLS, write-once, deletes).
+# (which only denies non-TLS requests).
 
 data "aws_iam_policy_document" "ecs_tasks_assume" {
   statement {

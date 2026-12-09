@@ -47,22 +47,18 @@ NGSR001/bs-project-378853479/_transfer/manifest.json
 
 ## Rules every transfer follows
 
-1. **Keys are write-once.** ngs-raw's bucket policy (see `live/prod/ngs-data`) denies:
-   - object creation (`PutObject`, `CompleteMultipartUpload`, `CopyObject`) without
-     `If-None-Match: *`;
-   - `DeleteObject`/`DeleteObjectVersion` for everyone except a break-glass role.
-
-   A correction is a new source unit (e.g. re-demux → new project → new folder), or a
-   break-glass delete followed by a re-transfer. Lifecycle rules still run: AWS states a
-   bucket policy can't prevent lifecycle deletions or transitions (S3 User Guide, "Managing
-   the lifecycle of objects").
-2. **Uploader requirements.** Every PUT and CompleteMultipartUpload sends `If-None-Match: *`.
-   - boto3 managed transfers (`upload_file`/`upload_fileobj`) can't: `IfNoneMatch` isn't in
-     s3transfer 0.19's allowed upload args. Use the low-level calls, as this job does.
-   - `aws s3 cp` sends it only with `--no-overwrite` (seen in a CLI 2.42.5 `--debug` trace for
-     PutObject; the multipart path wasn't checked). Without the flag it can't write here.
-   - `CopyObject` into the bucket stops working (AWS docs on enforcing conditional writes).
-   - DataSync and SMRT Link's own S3 export: not checked.
+1. **How ngs-raw protects data** (`live/prod/ngs-data`; the standard raw-layer setup in AWS's
+   data-lake guidance):
+   - **Versioning:** an overwrite or delete keeps the previous version, so it can be undone.
+   - **365-day undo window:** a lifecycle rule permanently removes replaced/deleted versions
+     after 365 days, so a mistake must be noticed and reverted within a year.
+   - **Least privilege:** transfer roles have no delete permissions; people with admin access
+     can still overwrite or delete (recoverable for 365 days, not prevented).
+   - No Object Lock and no custom write-once bucket policy (considered and removed: in
+     GOVERNANCE mode Object Lock adds little on top of this, and the write-once policy was a
+     non-standard control that LocalStack couldn't test).
+2. **Transfers don't overwrite.** The job sends `If-None-Match: *` on each write so S3 refuses
+   to replace an existing key; this is the job's own behaviour, not a bucket requirement.
 3. **Idempotent resume.** On `412 Precondition Failed` (key exists), or when a HEAD finds the
    key, the job re-hashes the source and compares with the stored object: same checksum = skip,
    different = fail loudly. Nothing is ever overwritten.
@@ -144,7 +140,7 @@ running in Batch.
 ## IAM pattern
 
 Each transfer stack (`live/prod/ngs-transfer-<source>/`) owns its roles. Grants live on the
-role, not the bucket; ngs-raw's bucket policy only holds denies (TLS, write-once, deletes).
+role, not the bucket; ngs-raw's bucket policy only denies non-TLS requests.
 
 - **Job role** (trusted by `ecs-tasks.amazonaws.com`, with `aws:SourceAccount`):
   - `s3:PutObject`, `s3:GetObject`, `s3:AbortMultipartUpload`, `s3:ListMultipartUploadParts`
@@ -167,5 +163,5 @@ role, not the bucket; ngs-raw's bucket policy only holds denies (TLS, write-once
 - LIMS lookup: the job currently trusts the IDs in the sample sheet (format-checked). Later,
   confirm NGSR/BSMP against Benchling and write the S3 location back to the run entity.
 - Re-demux handling beyond "new source unit".
-- Write-once enforcement is untested: LocalStack Pro 2026.11 (with `ENFORCE_IAM=1`) didn't
-  apply the bucket-policy denies at all, and nothing has been applied to real AWS.
+- Detecting human overwrites/deletes in ngs-raw (e.g. CloudTrail data events or an
+  EventBridge rule on writes by anyone other than a transfer role). Not set up.

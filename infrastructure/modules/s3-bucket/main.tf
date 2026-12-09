@@ -1,16 +1,11 @@
 # Org-standard S3 bucket: private, encrypted, TLS-only, versioned, with lifecycle hygiene.
 
 resource "aws_s3_bucket" "this" {
-  #checkov:skip=CKV_AWS_144:Single-region by design; replication doubles storage cost for TB-scale data. Deletion risk is covered by versioning (and Object Lock if adopted).
+  #checkov:skip=CKV_AWS_144:Single-region by design; replication doubles storage cost for TB-scale data. Deletion risk is covered by versioning.
   #checkov:skip=CKV_AWS_18:TODO - add live/prod/logging stack (central access-log bucket, SSE-S3, bucket-policy grant) and an access_log_bucket module input.
   #checkov:skip=CKV2_AWS_62:No consumers yet. When needed, enable EventBridge on the bucket and let each project stack own its rules (S3 allows only one notification config per bucket).
   bucket = var.bucket_name
   tags   = var.tags
-
-  # Must be true for an Object Lock configuration to be attached. Enabling it on an
-  # existing bucket is an in-place update but irreversible in AWS; switching it back to
-  # false forces Terraform to replace the bucket (blocked by prevent_destroy below).
-  object_lock_enabled = var.object_lock != null
 
   # Every bucket created through this module is protected from `terraform destroy`.
   # lifecycle meta-arguments can't be driven by variables, so this applies to all callers.
@@ -45,22 +40,6 @@ resource "aws_s3_bucket_versioning" "this" {
   }
 }
 
-# Default retention applied to every new object version written to the bucket.
-resource "aws_s3_bucket_object_lock_configuration" "this" {
-  count = var.object_lock == null ? 0 : 1
-
-  bucket = aws_s3_bucket.this.id
-
-  rule {
-    default_retention {
-      mode = var.object_lock.mode
-      days = var.object_lock.days
-    }
-  }
-
-  depends_on = [aws_s3_bucket_versioning.this]
-}
-
 resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
   bucket = aws_s3_bucket.this.id
 
@@ -79,11 +58,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
   }
 }
 
-# Bucket policy: deny any request that isn't over TLS, plus caller-supplied statements
-# (e.g. write-once rules). Grants belong on IAM roles, not here.
-data "aws_iam_policy_document" "this" {
-  source_policy_documents = var.extra_policy_documents
-
+# Deny any request that isn't over TLS. Grants belong on IAM roles, not here.
+data "aws_iam_policy_document" "tls_only" {
   statement {
     sid     = "DenyInsecureTransport"
     effect  = "Deny"
@@ -108,7 +84,7 @@ data "aws_iam_policy_document" "this" {
 
 resource "aws_s3_bucket_policy" "this" {
   bucket = aws_s3_bucket.this.id
-  policy = data.aws_iam_policy_document.this.json
+  policy = data.aws_iam_policy_document.tls_only.json
 
   depends_on = [aws_s3_bucket_public_access_block.this]
 }
