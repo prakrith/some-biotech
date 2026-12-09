@@ -18,7 +18,7 @@ fields:
   # each schema's fields, so analysts don't.
   - name: experimental_sample
     type: entity_link
-    target: [Biopanning Sample (BPS), DMS Sample (DMSS)]
+    target: [Biopanning Sample (BPS), DMS Sample (DMS)]
     required: true
   - name: library_prep_kit
     type: text
