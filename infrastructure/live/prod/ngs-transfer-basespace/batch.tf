@@ -112,6 +112,7 @@ resource "aws_batch_job_definition" "transfer" {
       { name = "BASESPACE_SECRET_ID", value = aws_secretsmanager_secret.basespace.name },
       { name = "BASESPACE_API_SERVER", value = var.basespace_api_server },
       { name = "AWS_REGION", value = var.region },
+      { name = "AWS_DEFAULT_REGION", value = var.region },
     ]
 
     logConfiguration = {

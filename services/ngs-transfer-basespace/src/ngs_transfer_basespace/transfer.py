@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -22,6 +23,13 @@ log = logging.getLogger(__name__)
 
 FILE_ATTEMPTS = 3
 
+# requests/urllib3 errors embed the URL, and a presigned URL's query string is a credential.
+_QUERY = re.compile(r"\?[^\s'\"]*")
+
+
+def redact(text: object) -> str:
+    return _QUERY.sub("?<redacted>", str(text))
+
 
 def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
@@ -39,7 +47,7 @@ class BaseSpaceOpener:
             # No auth header: this is a presigned S3 URL.
             r = requests.get(url, stream=True, timeout=(10, 300))  # noqa: S113 (timeout set)
         except requests.RequestException as e:
-            raise TransientError(f"GET content of {f.path}: {e}") from e
+            raise TransientError(f"GET content of {f.path}: {redact(e)}") from None
         if r.status_code == 403:
             r.close()
             raise _ExpiredUrl(f.path)
@@ -63,7 +71,7 @@ class _RawReader:
         try:
             return self.raw.read(n, decode_content=False)
         except Exception as e:  # urllib3 protocol/read errors mid-stream
-            raise TransientError(f"read failed: {e}") from e
+            raise TransientError(f"read failed: {redact(e)}") from None
 
 
 Opener = Callable[[SourceFile, bool], tuple[object, Source]]
@@ -80,8 +88,9 @@ def transfer_file(uploader: Uploader, opener: Opener, task: FileTask) -> Result:
             refresh = True  # presigned URL from the listing expired; ask BaseSpace again
         except (TransientError, requests.RequestException) as e:
             if attempt == FILE_ATTEMPTS:
-                raise TransientError(f"{task.key}: {e}") from e
-            log.warning("file retry", extra={"key": task.key, "attempt": attempt, "error": str(e)})
+                raise TransientError(f"{task.key}: {redact(e)}") from None
+            log.warning("file retry",
+                        extra={"key": task.key, "attempt": attempt, "error": redact(e)})
             time.sleep(2**attempt)
         except ClientError as e:
             status = e.response.get("ResponseMetadata", {}).get("HTTPStatusCode", 0)
@@ -92,10 +101,6 @@ def transfer_file(uploader: Uploader, opener: Opener, task: FileTask) -> Result:
             if resp is not None and hasattr(resp, "close"):
                 resp.close()
     raise TransientError(f"{task.key}: presigned URL kept failing")
-
-
-def manifest_exists(uploader: Uploader, plan: Plan) -> bool:
-    return uploader.head(plan.manifest_key) is not None
 
 
 def run_plan(
@@ -126,7 +131,7 @@ def run_plan(
                 done_bytes += task.source.size
             except Exception as e:  # collect all failures, report at the end
                 errors.append((task.key, e))
-                log.error("file failed", extra={"key": task.key, "error": str(e)})
+                log.error("file failed", extra={"key": task.key, "error": redact(e)})
             if time.monotonic() - last_log > 30:
                 last_log = time.monotonic()
                 log.info("progress", extra={"files_done": len(results), "bytes_done": done_bytes,

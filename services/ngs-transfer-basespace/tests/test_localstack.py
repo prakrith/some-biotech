@@ -114,3 +114,14 @@ def test_project_transfer_writes_manifest_last(s3, bucket):
     # The manifest itself is write-once.
     with pytest.raises(s3.exceptions.ClientError):
         s3.put_object(Bucket=bucket, Key=plan.manifest_key, Body=b"x", IfNoneMatch="*")
+
+
+def test_existing_manifest_without_bcl_refuses_bcl_request(s3, bucket):
+    from ngs_transfer_basespace.cli import check_existing_manifest
+
+    key = "NGSR001/bs-run-1/_transfer/manifest.json"
+    body = json.dumps({"transfer": {"options": {"include_bcl": False}}}).encode()
+    s3.put_object(Bucket=bucket, Key=key, Body=body)
+    check_existing_manifest(s3, bucket, key, include_bcl=False)
+    with pytest.raises(PermanentError, match="without BCLs"):
+        check_existing_manifest(s3, bucket, key, include_bcl=True)

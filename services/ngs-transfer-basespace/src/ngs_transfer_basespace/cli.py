@@ -27,7 +27,7 @@ from .basespace import BaseSpace
 from .errors import PermanentError, TransientError
 from .ids import Overrides
 from .plan import plan_project, plan_run
-from .transfer import BaseSpaceOpener, manifest_exists, run_plan
+from .transfer import BaseSpaceOpener, run_plan
 from .uploader import Uploader
 
 log = logging.getLogger("ngs_transfer_basespace")
@@ -68,13 +68,27 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def aws_clients(concurrency: int):
+    # botocore reads AWS_DEFAULT_REGION (and ~/.aws/config), not AWS_REGION, so pass it.
+    region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
     cfg = Config(
+        region_name=region,
         retries={"mode": "adaptive", "max_attempts": 10},
         max_pool_connections=concurrency + 4,
         # LocalStack via a container hostname needs path-style addressing.
         s3={"addressing_style": "path"} if os.environ.get("AWS_ENDPOINT_URL") else {},
     )
     return boto3.client("s3", config=cfg), boto3.client("secretsmanager", config=cfg)
+
+
+def check_existing_manifest(s3, bucket: str, key: str, include_bcl: bool) -> None:
+    """A finished unit only counts as done if it covered what this job was asked to copy."""
+    manifest = json.loads(s3.get_object(Bucket=bucket, Key=key)["Body"].read())
+    had_bcl = bool(manifest.get("transfer", {}).get("options", {}).get("include_bcl"))
+    if include_bcl and not had_bcl:
+        raise PermanentError(
+            f"{key} exists from a transfer without BCLs, and manifests are write-once. "
+            "Adding BCLs to a transferred run isn't supported yet (notes/ngs-raw-layout.md)."
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -124,7 +138,8 @@ def _run(args: argparse.Namespace) -> int:
             "sample_keys": [t.key for t in plan.tasks[:10]],
         }, indent=1))
         return 0
-    if manifest_exists(uploader, plan):
+    if uploader.head(plan.manifest_key) is not None:
+        check_existing_manifest(s3, bucket, plan.manifest_key, args.include_bcl)
         log.info("already complete", extra={"manifest": plan.manifest_key})
         return 0
 

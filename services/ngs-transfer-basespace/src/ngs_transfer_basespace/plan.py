@@ -87,6 +87,37 @@ def parse_samplesheet_run_name(text: str) -> str | None:
     return None
 
 
+# Run statuses that mean files may still be arriving (BaseSpace API reference, runs).
+RUN_NOT_READY = {"running", "paused", "uploading"}
+
+
+def _unset(date: str | None) -> bool:
+    return not date or date.startswith("0001-01-01")
+
+
+def check_run_ready(meta: dict) -> None:
+    """The manifest means "complete", so only transfer runs BaseSpace has finished receiving."""
+    rid = meta.get("Id")
+    if meta.get("IsArchived") or meta.get("IsFileDataDeleted"):
+        raise PermanentError(f"run {rid}: file data is archived or deleted in BaseSpace")
+    status = str(meta.get("Status", "")).replace(" ", "").lower()
+    if status in RUN_NOT_READY or _unset(meta.get("DateUploadCompleted")):
+        raise PermanentError(
+            f"run {rid} hasn't finished uploading (status {meta.get('Status')!r}); "
+            "submit again once BaseSpace shows the upload complete"
+        )
+
+
+def check_dataset_ready(ds: dict) -> None:
+    if ds.get("IsFileDataDeleted") or ds.get("IsArchived"):
+        raise PermanentError(f"dataset {ds.get('Name')!r}: file data is archived or deleted")
+    if ds.get("UploadStatus") != "Completed":
+        raise PermanentError(
+            f"dataset {ds.get('Name')!r} upload status is {ds.get('UploadStatus')!r}, "
+            "not Completed; submit again once FASTQ generation has finished"
+        )
+
+
 def plan_run(
     bs: BaseSpace,
     source_id: str,
@@ -97,6 +128,7 @@ def plan_run(
 ) -> Plan:
     require_run_id(run_id)
     meta = bs.run(source_id)
+    check_run_ready(meta)
     files = list(bs.run_files(source_id))
 
     expected = overrides.run_by_basespace_run.get(source_id)
@@ -132,7 +164,10 @@ def plan_project(bs: BaseSpace, source_id: str, run_id: str, overrides: Override
     plan = Plan(
         run_id, "project", source_id, meta.get("Name", ""), f"{run_id}/bs-project-{source_id}"
     )
-    for ds in bs.project_datasets(source_id):
+    datasets = list(bs.project_datasets(source_id))
+    for ds in datasets:  # check all before listing any files
+        check_dataset_ready(ds)
+    for ds in datasets:
         files = list(bs.dataset_files(ds["Id"]))
         samples = {fastq_sample_name(posixpath.basename(f.path)) for f in files}
         is_biosample = bool(files) and None not in samples and len(samples) == 1

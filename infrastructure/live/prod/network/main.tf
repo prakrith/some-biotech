@@ -113,6 +113,21 @@ data "aws_iam_policy_document" "flow_logs" {
   }
 }
 
+# DescribeLogGroups is in AWS's documented flow-logs role policy and can't be scoped to a
+# log group ARN.
+data "aws_iam_policy_document" "flow_logs_describe" {
+  statement {
+    actions   = ["logs:DescribeLogGroups"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "flow_logs_describe" {
+  name   = "describe-log-groups"
+  role   = aws_iam_role.flow_logs.id
+  policy = data.aws_iam_policy_document.flow_logs_describe.json
+}
+
 resource "aws_iam_role_policy" "flow_logs" {
   name   = "write-flow-logs"
   role   = aws_iam_role.flow_logs.id

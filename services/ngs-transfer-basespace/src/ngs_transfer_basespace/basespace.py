@@ -2,9 +2,12 @@
 
 Docs: https://developer.basespace.illumina.com/docs/content/documentation/rest-api/api-reference
 - Auth: `x-access-token` header.
-- Runs and run files: v1pre3. Project datasets and dataset files: v2.
-- File content: `v1pre3/files/{id}/content` answers 302 to a presigned S3 URL. We read the
-  Location ourselves so the token is never sent to S3.
+- Run metadata: v1pre3. Run files, project datasets and dataset files: v2.
+- v2 run-file listings return presigned S3 URLs when asked (`filehrefcontentresolution`);
+  dataset listings don't (checked Dec 2026). Otherwise `v1pre3/files/{id}/content` answers
+  302 to a presigned URL.
+- Authenticated requests never follow redirects: requests keeps custom headers such as
+  `x-access-token` across origins, so a redirect could hand the token to another host.
 """
 
 from __future__ import annotations
@@ -14,7 +17,6 @@ import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any
 from urllib.parse import urlparse
 
 import requests
@@ -52,7 +54,7 @@ class BaseSpace:
 
     # --- low level ---------------------------------------------------------------------
 
-    def _request(self, path: str, params: dict | None = None, **kw: Any) -> requests.Response:
+    def _request(self, path: str, params: dict | None = None) -> requests.Response:
         url = f"{self.api}/{path.lstrip('/')}"
         for attempt in range(6):
             try:
@@ -61,7 +63,7 @@ class BaseSpace:
                     params=params,
                     headers={"x-access-token": self._token},
                     timeout=self.timeout,
-                    **kw,
+                    allow_redirects=False,
                 )
             except requests.RequestException as e:
                 err: Exception = e
@@ -80,15 +82,19 @@ class BaseSpace:
 
     def _json(self, path: str, params: dict | None = None) -> dict:
         r = self._request(path, params)
+        if 300 <= r.status_code < 400:
+            raise PermanentError(f"GET {path}: unexpected redirect (HTTP {r.status_code})")
         if r.status_code != 200:
             raise TransientError(f"GET {path}: HTTP {r.status_code}")
         body = r.json()
         return body.get("Response", body)  # v1pre3 wraps in "Response"; v2 doesn't
 
     def _paged(self, path: str, params: dict | None = None) -> Iterator[dict]:
+        v2 = path.startswith("v2/")
         offset = 0
         while True:
-            page = self._json(path, {**(params or {}), "Offset": offset, "Limit": PAGE})
+            paging = {"offset": offset, "limit": PAGE} if v2 else {"Offset": offset, "Limit": PAGE}
+            page = self._json(path, {**(params or {}), **paging})
             items = page.get("Items") or []
             yield from items
             paging = page.get("Paging") or page
@@ -106,14 +112,20 @@ class BaseSpace:
         return self._json(f"v1pre3/projects/{project_id}")
 
     def run_files(self, run_id: str) -> Iterator[SourceFile]:
-        for f in self._paged(f"v1pre3/runs/{run_id}/files", {"SortBy": "Path"}):
+        params = {
+            "directory": "/",
+            "recursive": "true",
+            "filehrefcontentresolution": "true",
+            "sortby": "Path",
+        }
+        for f in self._paged(f"v2/runs/{run_id}/files", params):
             yield _source_file(f)
 
     def project_datasets(self, project_id: str) -> Iterator[dict]:
         yield from self._paged(f"v2/projects/{project_id}/datasets")
 
     def dataset_files(self, dataset_id: str) -> Iterator[SourceFile]:
-        params = {"includesubdirectories": "true", "filehrefcontentresolution": "true"}
+        params = {"includesubdirectories": "true", "sortby": "Path"}
         for f in self._paged(f"v2/datasets/{dataset_id}/files", params):
             yield _source_file(f)
 
@@ -121,7 +133,7 @@ class BaseSpace:
         """Presigned S3 URL for a file. Uses the listing's URL unless refresh is asked."""
         if f.href_content and not refresh and _is_presigned(f.href_content, self.api):
             return f.href_content
-        r = self._request(f"v1pre3/files/{f.id}/content", allow_redirects=False)
+        r = self._request(f"v1pre3/files/{f.id}/content")
         location = r.headers.get("Location")
         if r.status_code not in (301, 302, 303, 307) or not location:
             raise TransientError(f"file {f.id}: expected a redirect, got HTTP {r.status_code}")

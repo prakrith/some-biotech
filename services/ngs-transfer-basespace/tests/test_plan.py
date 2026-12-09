@@ -117,3 +117,29 @@ def test_trial_fixture_loads():
     assert o.run_by_basespace_run["250990772"] == "NGSR001"
     assert o.run_by_basespace_project["378853479"] == "NGSR001"
     assert len(o.biosamples) == 32
+
+
+@pytest.mark.parametrize("status,completed", [
+    ("Uploading", "2023-01-14T01:59:17Z"),
+    ("Running", "0001-01-01T00:00:00Z"),
+    ("Complete", "0001-01-01T00:00:00Z"),
+])
+def test_run_not_finished_uploading_is_refused(status, completed):
+    bs = FakeBaseSpace(run_files={"SampleSheet.csv": SHEET_V2.encode()},
+                       run_status=status, upload_completed=completed)
+    with pytest.raises(PermanentError, match="hasn't finished uploading"):
+        plan_run(bs, "1", "NGSR001", Overrides(), False, read_text(bs))
+
+
+def test_needs_attention_run_with_completed_upload_is_accepted():
+    # The trial run's real status: upload finished, QC flagged.
+    bs = FakeBaseSpace(run_files={"SampleSheet.csv": SHEET_V2.encode()},
+                       run_status="Needs Attention")
+    assert plan_run(bs, "1", "NGSR001", Overrides(), False, read_text(bs)).tasks
+
+
+def test_project_with_incomplete_dataset_is_refused():
+    bs = FakeBaseSpace(datasets={"BSMP001_L1": {"BSMP001_S1_L001_R1_001.fastq.gz": b"r1"}},
+                       dataset_status="Pending")
+    with pytest.raises(PermanentError, match="not Completed"):
+        plan_project(bs, "1", "NGSR001", Overrides())

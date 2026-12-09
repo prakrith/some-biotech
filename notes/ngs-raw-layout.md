@@ -37,6 +37,8 @@ NGSR001/bs-project-378853479/_transfer/manifest.json
   Each Biosample belongs to one run; re-sequencing a library is a new Biosample linked to the
   same experimental sample (`lims/README.md`).
 - **BCLs** (`bs-run-*/Data/`) are copied only when the job is asked to (`--include-bcl`).
+  Decide before the first transfer: the manifest is write-once, so adding BCLs to an
+  already-transferred run isn't supported yet (the job refuses rather than claiming success).
   In the trial run they're 27.6 of 28.6 GB, and they're only needed to regenerate FASTQs
   (e.g. re-demultiplexing with a corrected sample sheet).
 - Platform-specific notes: BaseSpace FASTQ datasets whose files are FASTQs are written flat;

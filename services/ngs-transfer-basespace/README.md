@@ -23,7 +23,12 @@ NGSR001/bs-*/_transfer/manifest.json    written last = complete
    - MD5 is computed on the way through, and the source's S3 ETag is recomputed and checked.
    - A key that already exists is re-hashed from the source and compared, never overwritten.
 3. **Manifest** (`_transfer/manifest.json`) is written last with per-file size, MD5, CRC64NVME,
-   source IDs and biosample mapping. If it already exists, the job exits 0 immediately.
+   source IDs and biosample mapping. If it already exists, the job exits 0, unless it was
+   written without BCLs and this job asks for them (exit 2: adding BCLs later isn't supported).
+
+The job refuses (exit 2) runs BaseSpace hasn't finished receiving (status Running / Paused /
+Uploading, or no upload-completed date) and projects with any dataset not `Completed`, so a
+manifest never marks a partial copy as complete. Archived or deleted file data is refused too.
 
 Exit codes: `0` done, `1` retryable (network, short reads), `2` permanent (IDs, conflicting
 content). Batch retries only exit 1 / infrastructure failures.
@@ -51,7 +56,7 @@ uv sync
 uv run ruff check . && uv run pytest        # LocalStack tests skip if it isn't running
 
 # Run against LocalStack (bootstrap, ngs-data and the transfer stack applied; token loaded)
-export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1 \
+export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1 \
   AWS_ENDPOINT_URL=http://localhost:4566 \
   NGS_RAW_BUCKET=somebiotech-prod-ngs-raw BASESPACE_SECRET_ID=ngs-transfer/basespace
 uv run ngs-transfer-basespace --unit run --source-id 250990772 --run-id NGSR001 \
