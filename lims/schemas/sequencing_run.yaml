@@ -1,0 +1,33 @@
+# Sequencing Run: one instrument run (one flow cell / SMRT Cell set).
+# Registered before the run starts; its ID goes into the sample sheet and the run name.
+name: Sequencing Run
+registry_id_prefix: NGSR
+registry_id_pattern: "^NGSR[0-9]{3,}$"
+
+fields:
+  - name: platform
+    type: dropdown
+    options: [Illumina, PacBio]
+    required: true
+  - name: instrument
+    type: text            # e.g. NextSeq 2000 serial, Revio serial
+  - name: flowcell_id
+    type: text            # Illumina flow cell barcode / PacBio SMRT Cell lot
+  - name: run_date
+    type: date
+  - name: operator
+    type: user
+  - name: biosamples
+    type: entity_link
+    target: Biosample
+    multi: true
+    required: true
+  - name: status
+    type: dropdown
+    options: [Planned, Sequencing, Transferred, Failed]
+  # Written back by the transfer once the manifest exists (deferred: no LIMS API yet).
+  - name: source_ids
+    type: text
+    multi: true           # e.g. bs-run-250990772, bs-project-378853479
+  - name: data_location
+    type: text            # s3://somebiotech-prod-ngs-raw/NGSR001/

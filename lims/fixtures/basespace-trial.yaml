@@ -1,0 +1,47 @@
+# Fake registry records for the BaseSpace trial account (data shared by Illumina).
+# The trial run doesn't carry LIMS IDs, so the transfer takes this file as an override:
+# it supplies the NGSR ID and maps each FASTQ sample name to a BSMP ID.
+# In production the IDs come from the sample sheet (RunName, Sample_ID) and this isn't needed.
+
+sequencing_runs:
+  - id: NGSR001
+    platform: Illumina
+    instrument: NextSeq 2000 (simulator)
+    flowcell_id: AACCJ7YM5
+    basespace_run_id: "250990772"
+    basespace_project_id: "378853479"
+
+# FASTQ sample name as it appears in BaseSpace (file name before _S<n>_L<lane>_) -> Biosample ID.
+biosamples:
+  Exp01-01-Human-1000-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP001
+  Exp01-02-Human-1000-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP002
+  Exp01-03-Human-1000-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP003
+  Exp01-04-Human-1000-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP004
+  Exp01-05-Human-100-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP005
+  Exp01-06-Human-100-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP006
+  Exp01-07-Human-100-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP007
+  Exp01-08-Human-100-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP008
+  Exp01-09-Human-10-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP009
+  Exp01-10-Human-10-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP010
+  Exp01-11-Human-10-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP011
+  Exp01-12-Human-10-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP012
+  Exp01-13-Mouse-1000-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP013
+  Exp01-14-Mouse-1000-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP014
+  Exp01-15-Mouse-1000-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP015
+  Exp01-16-Mouse-1000-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP016
+  Exp01-17-Mouse-100-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP017
+  Exp01-18-Mouse-100-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP018
+  Exp01-19-Mouse-100-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP019
+  Exp01-20-Mouse-100-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP020
+  Exp01-21-Mouse-10-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP021
+  Exp01-22-Mouse-10-BCR-TCR-Indx-NEB-NS2K-P1-600c-1: BSMP022
+  Exp01-23-Mouse-10-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP023
+  Exp01-24-Mouse-10-BCR-TCR-Uni-NEB-NS2K-P1-600c-1: BSMP024
+  Exp02-05-B-T-100-IGH-NEB-NS2K-P1-600c-1: BSMP025
+  Exp02-06-B-T-100-IGH-NEB-NS2K-P1-600c-1: BSMP026
+  Exp02-07-B-T-100-IGK-L-NEB-NS2K-P1-600c-1: BSMP027
+  Exp02-08-B-T-100-IGK-L-NEB-NS2K-P1-600c-1: BSMP028
+  Exp02-13-B-T-100-TRA-NEB-NS2K-P1-600c-1: BSMP029
+  Exp02-14-B-T-100-TRA-NEB-NS2K-P1-600c-1: BSMP030
+  Exp02-15-B-T-100-TRB-NEB-NS2K-P1-600c-1: BSMP031
+  Exp02-16-B-T-100-TRB-NEB-NS2K-P1-600c-1: BSMP032

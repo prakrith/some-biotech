@@ -1,6 +1,19 @@
 # Basespace Data Transfer
 
-Design:
+Design: see [ngs-raw-layout.md](ngs-raw-layout.md) (keys, rules, manifest, runner, IAM) and
+[lims/README.md](../lims/README.md) (NGSR/BSMP ID contract).
+
+- One Batch job per BaseSpace unit: `bs-run-<id>` (run files; BCLs only with `--include-bcl`)
+  or `bs-project-<id>` (FASTQ datasets), written under `<NGSR id>/`.
+- BaseSpace API v1pre3 via a dedicated read-only token (`READ GLOBAL,BROWSE GLOBAL`) in
+  Secrets Manager. The `bs` CLI's default token also has write and move-to-trash scopes.
+- Data is served from Illumina's S3 bucket in us-east-1 (presigned URLs), same region as ngs-raw.
+- File `ETag` = Illumina's S3 multipart ETag without the `-N` suffix; the GET response header
+  keeps it, which gives the part count needed to recompute and verify it.
+
+Trial account (Dec 2026): run 250990772 (NextSeq 2000 simulator, 12,807 files, 28.6 GB, 27.6 GB
+of it BCLs under `Data/`), project 378853479 (34 datasets, 124 files, 30.7 GB). The project's
+FASTQs were uploaded with the CLI, so BaseSpace has no biosamples and no link from them to the run.
 
 
 Notes:

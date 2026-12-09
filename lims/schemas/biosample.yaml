@@ -1,0 +1,17 @@
+# Biosample: one sequencing library from one sample, identified on the sample sheet.
+# Its registry ID is the sample sheet Sample_ID, so FASTQ names start with it.
+name: Biosample
+registry_id_prefix: BSMP
+registry_id_pattern: "^BSMP[0-9]{3,}$"
+
+fields:
+  - name: source_sample
+    type: entity_link     # what was sequenced, e.g. Biopanning Sample, DMS Sample
+    target: [Biopanning Sample (BPS), DMS Sample (DMSS)]
+  - name: library_prep_kit
+    type: text
+  - name: index_i7
+    type: dna_sequence
+  - name: index_i5
+    type: dna_sequence
+  # Sequencing Runs link to Biosamples (Sequencing Run.biosamples); the reverse is a lookup.
