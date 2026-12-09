@@ -1,0 +1,30 @@
+# Biosample: one library sequenced on one Sequencing Run (Illumina or PacBio).
+# Its registry ID is the name the sample carries through sequencing and downstream pipelines:
+#   Illumina: sample sheet Sample_ID, so FASTQ names start with it.
+#   PacBio: SMRT Link "Bio Sample Name", which lima writes to the BAM read group SM tag.
+# Sequencing the same library again (top-up, re-run) is a new Biosample with the same
+# experimental sample; group by the experimental sample to combine them.
+name: Biosample
+registry_id_prefix: BSMP
+registry_id_pattern: "^BSMP[0-9]{3,}$"
+
+fields:
+  - name: sequencing_run
+    type: entity_link
+    target: Sequencing Run
+    required: true
+  # What was sequenced: one field for every experiment type, restricted to the experimental
+  # sample schemas (add new types to target). Per-experiment-type analyst views do the join to
+  # each schema's fields, so analysts don't.
+  - name: experimental_sample
+    type: entity_link
+    target: [Biopanning Sample (BPS), DMS Sample (DMS)]
+    required: true
+  - name: library_prep_kit
+    type: text
+  # Barcodes, named the way each platform names them. Illumina index sequences for the sample
+  # sheet come from the barcode set, not typed per sample.
+  - name: barcode_set
+    type: dropdown        # e.g. an Illumina UDI index set; a PacBio barcode set
+  - name: barcode
+    type: text            # Illumina: index pair ID; PacBio: barcode pair, e.g. bc2001--bc2001

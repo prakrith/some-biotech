@@ -16,8 +16,8 @@
 - Cells
 - Biopanning Sample
 - DMS Sample
-- NGS Run
-- NGS Sample
+- Sequencing Run
+- Biosample (one library on one sequencing run; FASTQ name)
 - Transfection
 - Purification
 - PBMC

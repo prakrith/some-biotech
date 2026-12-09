@@ -12,8 +12,12 @@ infrastructure/
 ├── backends/              # shared S3 backend settings: localstack / aws
 └── live/
     └── prod/
-        └── ngs-data/      # long-lived NGS buckets (ngs-raw)
+        ├── ngs-data/                 # long-lived NGS buckets (ngs-raw, write-once policy)
+        ├── network/                  # shared VPC: public subnets, S3 gateway endpoint, no NAT
+        └── ngs-transfer-basespace/   # BaseSpace → ngs-raw: Batch job, poller Lambda, IAM
 ```
+
+Data layout and the transfer pattern: [notes/ngs-raw-layout.md](../notes/ngs-raw-layout.md).
 
 - **Stacks** (`bootstrap/`, `live/<env>/<stack>/`) each have their own state. Group resources
   that change together; keep shared data separate from project-specific IAM/compute.
@@ -39,6 +43,18 @@ terraform plan
 
 LocalStack runs without persistence, so a restart wipes everything, including the state
 bucket. Repeat from step 1, and delete `bootstrap/terraform.tfstate` first.
+
+`ngs-transfer-basespace` needs the poller package built first
+(`services/ngs-transfer-basespace/scripts/build-poller.sh`) and an `image_tag`. Batch and ECR
+aren't in the LocalStack license used here, so apply everything else with `-target`:
+
+```sh
+terraform apply -var image_tag=dev -var poller_dry_run=true \
+  -target=aws_secretsmanager_secret.basespace -target=aws_iam_role_policy.job \
+  -target=aws_iam_role.execution -target=aws_cloudwatch_log_group.transfer \
+  -target=aws_security_group.transfer -target=aws_scheduler_schedule.poller \
+  -target=aws_iam_role_policy.scheduler
+```
 
 ## Switching targets (LocalStack ↔ AWS)
 

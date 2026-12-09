@@ -65,6 +65,16 @@ variable "object_lock" {
   }
 }
 
+variable "extra_policy_documents" {
+  description = <<-EOT
+    Policy JSON documents merged into the bucket policy alongside the TLS-only statement.
+    Statement IDs must be unique. Intended for bucket-wide denies (write-once, restricted
+    deletes); grant access with IAM policies on the caller's roles instead.
+  EOT
+  type        = list(string)
+  default     = []
+}
+
 variable "tags" {
   description = "Extra tags for the bucket (merged with provider default_tags)."
   type        = map(string)

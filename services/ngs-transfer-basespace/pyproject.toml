@@ -1,0 +1,35 @@
+[project]
+name = "ngs-transfer-basespace"
+version = "0.1.0"
+description = "Copy BaseSpace runs and projects into the ngs-raw S3 bucket (write-once, verified)."
+requires-python = ">=3.13"
+dependencies = [
+    "boto3[crt]>=1.42",  # crt: CRC64NVME checksums (awscrt)
+    "requests>=2.32",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+ngs-transfer-basespace = "ngs_transfer_basespace.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.9"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S"]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+# Tests: asserts, MD5 to build expected ETags, LocalStack dummy credentials.
+"tests/**" = ["S101", "S106", "S324"]
+
+[tool.pytest.ini_options]
+markers = ["localstack: needs LocalStack on localhost:4566 (skipped if unreachable)"]

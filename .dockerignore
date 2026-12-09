@@ -1,0 +1,7 @@
+# Allow-list: the repo root is the build context for service images; send only what they use.
+*
+!services/ngs-transfer-basespace/pyproject.toml
+!services/ngs-transfer-basespace/uv.lock
+!services/ngs-transfer-basespace/src
+!lims/fixtures
+**/__pycache__

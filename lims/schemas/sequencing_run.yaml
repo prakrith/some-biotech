@@ -1,0 +1,27 @@
+# Sequencing Run: one instrument run. Registered before the run starts; its ID goes into the
+# sample sheet ([Header] RunName). The registering user is the entity's author, so there's no
+# separate operator field. Biosamples link to their run (Biosample.sequencing_run).
+name: Sequencing Run
+registry_id_prefix: NGSR
+registry_id_pattern: "^NGSR[0-9]{3,}$"
+
+fields:
+  - name: platform
+    type: dropdown
+    options: [Illumina, PacBio]
+    required: true
+  - name: instrument
+    type: text            # instrument serial
+  - name: flowcell_id
+    type: text            # Illumina flow cell ID. PacBio equivalent: defined with the PacBio transfer.
+  - name: run_date
+    type: date
+  - name: status
+    type: dropdown
+    options: [Planned, Sequencing, Transferred, Failed]
+  # Written back by the transfer once the manifest exists (deferred: no LIMS API yet).
+  - name: source_ids
+    type: text
+    multi: true           # e.g. bs-run-250990772, bs-project-378853479
+  - name: data_location
+    type: text            # s3://somebiotech-prod-ngs-raw/NGSR001/
