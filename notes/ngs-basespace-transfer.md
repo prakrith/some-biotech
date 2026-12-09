@@ -1,13 +1,38 @@
 # Basespace Data Transfer
 
-Design: see [ngs-raw-layout.md](ngs-raw-layout.md) (keys, rules, manifest, runner, IAM) and
-[lims/README.md](../lims/README.md) (NGSR/BSMP ID contract).
+Design: see [ngs-raw-layout.md](ngs-raw-layout.md) and [lims/README.md](../lims/README.md)
+(ID contract).
 
-- One Batch job per BaseSpace unit: `bs-run-<id>` (run files; BCLs only with `--include-bcl`)
-  or `bs-project-<id>` (FASTQ datasets), written under `<NGSR id>/`.
-- BaseSpace API (v1pre3 for runs and file content, v2 for project datasets) via a dedicated
-  read-only token (`READ GLOBAL,BROWSE GLOBAL`) in
-  Secrets Manager. The `bs` CLI's default token also has write and move-to-trash scopes.
+- Projects only: one Batch job per BaseSpace project, written under
+  `<NGSR id>/bs-project-<id>/` (one folder per dataset, as `bs` downloads it). The NGSR ID is taken from the start of the
+  project name. The job uses `bs download dataset` + `md5sum` + `aws s3 sync`, one dataset at a time.
+- `bs` CLI 1.7.1 findings (Dec 2026, trial project):
+  - `bs download dataset -i <id> -o <dir>` writes the dataset's files with their sub-paths,
+    plus `<dataset name>_<dataset id>.json` metadata (`--no-metadata` skips it).
+  - Re-running skips files that already exist with the same name and size.
+  - No checksum or verify option, and no verification in its verbose log.
+  - Takes the token from `BASESPACE_ACCESS_TOKEN` and the server from `BASESPACE_API_SERVER`.
+- FASTQ generation app: BCL Convert (DRAGEN-based, v2 sample sheets) for NextSeq 1000/2000 and
+  NovaSeq X; the trial run is a NextSeq 2000 with a `[BCLConvert_Settings]` sheet. NextSeq
+  1000/2000 runs must be requeued by launching BCL Convert with an edited v2 sheet; Status →
+  Requeue returns an error for them (Illumina bulletin 2020/11, KB 6472).
+- Requeueing FASTQ generation (edited sample sheet) adds new FASTQs to the project named in the
+  sheet, or one named after the sheet's `RunName`, and marks earlier FASTQs "QC Failed" (Illumina
+  KB 6472, KB 7009). Only the run owner can requeue, up to five times (KB 1321). The dataset
+  listing includes `QcStatus`: the API accepts `Undefined`, `QcPassed` and `QcFailed` (others are
+  rejected as invalid; checked Dec 2026). All trial datasets are `Undefined`. Users can also mark
+  datasets QC Failed by hand (KB 7009).
+- `aws s3 sync` (CLI 2.42.5) sends CRC64NVME by default (S3 verifies); after a re-download,
+  plain `sync` re-uploads (newer timestamps), `--size-only` skips unchanged files.
+- BaseSpace API (v2 for projects, datasets and files; v1pre3 for file content) via a
+  dedicated read-only token (`READ GLOBAL,BROWSE GLOBAL`) in Secrets Manager. The `bs` CLI's
+  default token also has write and move-to-trash scopes.
+- Readiness: the v2 project dataset listing returns each dataset's `UploadStatus` and its app
+  session's `ExecutionStatus` in one call (checked Dec 2026 on the trial project, where all 34
+  datasets came from CLI uploads, each its own app session, all `Complete`). Not yet seen: a
+  real BCL Convert run while it's running.
+- Trial account: the run's `ExperimentName` and the project's `Name` are identical, which
+  suggests the project took its name from the run.
 - In the trial (US) account, file content is served from Illumina's S3 bucket in us-east-1
   (presigned URLs), the same region as ngs-raw.
 - File `ETag` = Illumina's S3 multipart ETag without the `-N` suffix (checked on two files);
