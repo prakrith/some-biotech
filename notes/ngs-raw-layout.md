@@ -101,6 +101,51 @@ NGSR001/bs-project-378853479/_transfer/manifest.json
 job couldn't check it (no source ETag, or the part size couldn't be determined); a definite
 mismatch fails the file instead. Never omitted.
 
+## Transfer status table
+
+`ngs-transfers` (DynamoDB, in `live/prod/ngs-data`): one row per transfer unit, shared by every
+transfer (BaseSpace now, PacBio later). It answers "what's transferred, running or failed?" and
+is where an engineer intervenes. The manifest in S3 stays as the file list with checksums for
+whoever uses the data. (The BaseSpace poller and job don't use the table yet; until they do,
+they rely on manifests and Batch job lookups.)
+
+| Column | Example | Written by |
+|---|---|---|
+| `unit` (partition key) | `basespace#project#378853479` (`<source>#<type>#<id>`) | poller or engineer |
+| `run_id` | `NGSR001` | poller (from the project name) or engineer |
+| `source_name` | BaseSpace project name | poller |
+| `status` | see below | everyone |
+| `replace` | `true` or absent | engineer |
+| `job_id` | Batch job ID | poller |
+| `files`, `bytes`, `manifest_key` | counts and S3 key of the manifest | job |
+| `error` | short reason | job or poller |
+| `updated_at` | ISO timestamp | everyone |
+
+Statuses:
+
+```
+(no row) or PENDING ──poller claims──► SUBMITTED ──job starts──► RUNNING ──► COMPLETE / FAILED
+                                           ▲                                        │
+                                           └──────── engineer sets RETRY ───────────┘
+```
+
+- `PENDING`: created by an engineer, e.g. for a project not named with an NGSR ID.
+- `RETRY`: set by an engineer on a `FAILED` or `COMPLETE` row; with `replace = true` the job may
+  overwrite files whose contents differ (previous versions stay restorable for 365 days).
+
+Rules:
+
+1. **Claiming.** The poller moves a unit to `SUBMITTED` with a conditional write (only if the row
+   doesn't exist or is `PENDING`/`RETRY`), so a unit is never submitted twice.
+2. **No automatic retries.** `FAILED` stays `FAILED` until an engineer sets `RETRY`.
+3. **Stuck rows.** Each poll checks Batch for `SUBMITTED`/`RUNNING` rows and marks `FAILED` any
+   whose job died without updating its row (timeout, container killed).
+
+Engineers edit rows in the DynamoDB console (Explore items) or with `aws dynamodb update-item`.
+The table has point-in-time recovery (restore to any moment in the last 35 days) and deletion
+protection. The poller reads the whole table each poll (a scan), which is fine for thousands of
+rows; add an index on `status` beyond that.
+
 ## What runs a transfer
 
 **AWS Batch on Fargate**, one job per source unit. The container streams each file from the
