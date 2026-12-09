@@ -1,7 +1,7 @@
 # Basespace Data Transfer
 
-Design: see [ngs-raw-layout.md](ngs-raw-layout.md) and [lims/README.md](../lims/README.md)
-(ID contract).
+Design: see [ngs-raw-layout.md](ngs-raw-layout.md) (including "IDs and where they appear") and
+[lims/README.md](../lims/README.md) (what the LIMS IDs are).
 
 - Projects only: one Batch job per BaseSpace project, written under
   `<NGSR id>/bs-project-<id>/` (one folder per dataset, as `bs` downloads it). The NGSR ID is taken from the start of the

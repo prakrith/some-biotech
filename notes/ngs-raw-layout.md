@@ -117,7 +117,7 @@ this document is the detail behind each step.
   name or a space, `_` or `-` and a description: `NGSR001`, `NGSR001 NEB P1 600c` and
   `NGSR001_rerun` all mean `NGSR001`. Starting with the ID (rather than containing it anywhere)
   means a name that merely mentions another run, like "Redo of NGSR001", isn't mis-filed.
-  Details: "How the NGSR ID is checked".
+  Details: "IDs and where they appear".
 - **FASTQ files must be named with BSMP IDs.** The sample name in each FASTQ file name (the part
   before `_S<n>_`, which is the sample sheet's `Sample_ID`) must be a Biosample ID: uppercase
   `BSMP` + 3 or more digits. Report datasets aren't checked.
@@ -177,7 +177,21 @@ NGSR001/bs-project-401234567/Fastq Report/Reports/Demultiplex_Stats.csv
   folder depth doesn't matter. It can be built from `_transfer/md5sums.txt`, which lists every
   file: `sample` = the BSMP ID at the start of the FASTQ name, R1/R2 paired by file name.
 
-## How the NGSR ID is checked
+## IDs and where they appear
+
+The IDs come from the LIMS (`lims/README.md`: what they are and their format). This section is
+how the transfer uses them.
+
+| ID | Created by | How it gets into BaseSpace | Where it shows up in BaseSpace | In ngs-raw | In the transfer record |
+|---|---|---|---|---|---|
+| NGSR ID (`NGSR001`) | LIMS, when the run is registered | Operator or the Samplesheet Generator puts it at the start of the project name | Start of the project name (read via the API) | First folder: `NGSR001/` | `ngsr_id` in the status table and `transfer.json` |
+| BSMP ID (`BSMP001`) | LIMS, when biosamples are registered | Sample sheet `Sample_ID` | Start of each FASTQ file name (bcl-convert names FASTQs `<Sample_ID>_S<n>_…`); BaseSpace also names the biosample after it | Start of each FASTQ file name | File names in `md5sums.txt` |
+| BaseSpace project ID (`401234567`) | BaseSpace | (BaseSpace's own number) | The project's ID | Second folder: `bs-project-401234567/` | `project_id` in the status table; `source.project_id` in `transfer.json` |
+
+Both LIMS IDs are format-checked before anything is copied: the NGSR ID as below, and every
+FASTQ's sample name must be a BSMP ID ("What gets transferred"). Names are never fixed in S3.
+
+### How the NGSR ID is checked
 
 The NGSR ID becomes the first folder in S3, so it's checked at four points:
 
@@ -191,6 +205,21 @@ The NGSR ID becomes the first folder in S3, so it's checked at four points:
 Not checked yet: that the NGSR ID **exists in the LIMS** and is the **right run** (a well-formed
 wrong number, `NGSR002` for `NGSR001`, gets through). Later: look it up in the LIMS, and since
 each Biosample belongs to exactly one run, confirm the FASTQs' BSMP IDs all belong to that NGSR.
+
+### Trial data
+
+The BaseSpace trial account's project doesn't follow these rules: it's named "NextSeq 2000: New
+England Biolabs NEBNext Immune Sequencing Kit on P1 600 cycles kit" (no NGSR ID) and its FASTQ
+sample names are free text (`Exp02-07-…`), not BSMP IDs. In the target design:
+
+- The poller lists it as `UNMATCHED` (no NGSR ID). Filling in `ngsr_id` and setting `PENDING`
+  gets it claimed, but the job then stops at the BSMP name check and marks it `UNMATCHED` again.
+- To transfer it end to end, re-run BCL Convert on the trial run with a v2 sample sheet whose
+  `Sample_ID`s are BSMP IDs (e.g. `BSMP001`…). That also tests the requeue behaviour listed
+  under "To verify". The trial datasets were CLI uploads, so whether the trial account allows
+  this is unknown.
+- The current transfer code on main uses `lims/fixtures/basespace-trial.yaml` to map the trial
+  names to fake IDs instead; that goes when the transfer is reworked.
 
 ## How ngs-raw protects data
 
@@ -430,6 +459,11 @@ Reuse: the key layout (`NGSR…/<pacbio prefix>-<id>/…`), the bucket rules, th
 (rows with `system = pacbio`), the checksum list and transfer record, the retry approach and the IAM
 pattern. To decide in that work: what a PacBio project ID is, where its NGSR ID comes
 from, and which tool downloads it (if from on-prem, IAM Roles Anywhere instead of Batch).
+
+PacBio IDs: the Biosample ID would be set as SMRT Link's "Bio Sample Name", which lima writes to
+the BAM read group `SM` tag (lima.how/faq/biosample.html). Whether PacBio output *file names*
+carry it wasn't checked (lima's docs show barcode pairs like `bc1002--bc1054` in names); the
+PacBio transfer has to settle this.
 
 ## Open items
 
