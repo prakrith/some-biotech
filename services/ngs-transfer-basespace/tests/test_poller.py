@@ -252,7 +252,9 @@ def test_errors_are_logged_without_presigned_queries(caplog):
 
     poller.read_text = read_text
     poller.poll()
-    assert "X-Amz-Signature" not in caplog.text and "?<redacted>" in caplog.text
+    # Check the structured field itself (caplog.text renders it only under the JSON formatter).
+    (rec,) = [r for r in caplog.records if r.getMessage() == "run poll failed"]
+    assert "X-Amz-Signature" not in rec.error and "?<redacted>" in rec.error
 
 
 def test_failed_project_listing_is_not_cached():
