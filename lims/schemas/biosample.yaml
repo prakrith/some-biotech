@@ -13,14 +13,13 @@ fields:
     type: entity_link
     target: Sequencing Run
     required: true
-  # What was sequenced. Exactly one is set. Separate fields (not one link to either schema)
-  # so each experiment type joins on its own column.
-  - name: biopanning_sample
+  # What was sequenced: one field for every experiment type, restricted to the experimental
+  # sample schemas (add new types to target). Per-experiment-type analyst views do the join to
+  # each schema's fields, so analysts don't.
+  - name: experimental_sample
     type: entity_link
-    target: Biopanning Sample (BPS)
-  - name: dms_sample
-    type: entity_link
-    target: DMS Sample (DMSS)
+    target: [Biopanning Sample (BPS), DMS Sample (DMSS)]
+    required: true
   - name: library_prep_kit
     type: text
   # Barcodes, named the way each platform names them. Illumina index sequences for the sample
