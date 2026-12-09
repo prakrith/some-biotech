@@ -22,6 +22,15 @@ MANIFEST_DIR = "_transfer"
 BCL_PREFIX = "Data/"
 
 
+def unit_prefix(run_id: str, unit: str, source_id: str) -> str:
+    """<NGSR>/bs-<run|project>-<id>"""
+    return f"{run_id}/bs-{unit}-{source_id}"
+
+
+def manifest_key(prefix: str) -> str:
+    return f"{prefix}/{MANIFEST_DIR}/manifest.json"
+
+
 @dataclass(frozen=True)
 class FileTask:
     source: SourceFile
@@ -41,7 +50,7 @@ class Plan:
 
     @property
     def manifest_key(self) -> str:
-        return f"{self.prefix}/{MANIFEST_DIR}/manifest.json"
+        return manifest_key(self.prefix)
 
     def biosamples(self) -> dict[str, list[str]]:
         out: dict[str, list[str]] = {}
@@ -143,7 +152,8 @@ def plan_run(
             f"not {run_id!r}"
         )
 
-    plan = Plan(run_id, "run", source_id, meta.get("Name", ""), f"{run_id}/bs-run-{source_id}")
+    prefix = unit_prefix(run_id, "run", source_id)
+    plan = Plan(run_id, "run", source_id, meta.get("Name", ""), prefix)
     for f in files:
         rel = safe_relpath(f.path)
         if rel.startswith(BCL_PREFIX) and not include_bcl:
@@ -161,9 +171,8 @@ def plan_project(bs: BaseSpace, source_id: str, run_id: str, overrides: Override
         raise PermanentError(f"project {source_id} belongs to {expected!r}, not {run_id!r}")
 
     meta = bs.project(source_id)
-    plan = Plan(
-        run_id, "project", source_id, meta.get("Name", ""), f"{run_id}/bs-project-{source_id}"
-    )
+    prefix = unit_prefix(run_id, "project", source_id)
+    plan = Plan(run_id, "project", source_id, meta.get("Name", ""), prefix)
     datasets = list(bs.project_datasets(source_id))
     for ds in datasets:  # check all before listing any files
         check_dataset_ready(ds)

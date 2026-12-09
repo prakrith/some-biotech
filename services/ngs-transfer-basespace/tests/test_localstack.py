@@ -125,3 +125,30 @@ def test_existing_manifest_without_bcl_refuses_bcl_request(s3, bucket):
     check_existing_manifest(s3, bucket, key, include_bcl=False)
     with pytest.raises(PermanentError, match="without BCLs"):
         check_existing_manifest(s3, bucket, key, include_bcl=True)
+
+
+def test_rerun_of_completed_unit_skips_source_checks(s3, bucket, monkeypatch):
+    """Manifest present: exit 0 without touching BaseSpace (it may be archived by now)."""
+    from ngs_transfer_basespace import cli
+
+    key = "NGSR001/bs-project-378853479/_transfer/manifest.json"
+    s3.put_object(Bucket=bucket, Key=key, Body=b'{"transfer": {"options": {}}}')
+
+    class _Secrets:
+        def get_secret_value(self, SecretId):
+            return {"SecretString": "token"}
+
+    class _NoBaseSpace:
+        def __init__(self, *a, **k):
+            pass
+
+        def __getattr__(self, name):
+            raise AssertionError(f"BaseSpace.{name} called")
+
+    monkeypatch.setenv("NGS_RAW_BUCKET", bucket)
+    monkeypatch.setenv("BASESPACE_SECRET_ID", "x")
+    monkeypatch.setattr(cli, "aws_clients", lambda c: (s3, _Secrets()))
+    monkeypatch.setattr(cli, "BaseSpace", _NoBaseSpace)
+    args = ["--unit", "project", "--source-id", "378853479", "--run-id", "NGSR001",
+            "--include-bcl", "true"]  # BCL flag is irrelevant for projects
+    assert cli.main(args) == 0

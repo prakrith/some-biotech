@@ -25,8 +25,8 @@ from botocore.config import Config
 
 from .basespace import BaseSpace
 from .errors import PermanentError, TransientError
-from .ids import Overrides
-from .plan import plan_project, plan_run
+from .ids import Overrides, require_run_id
+from .plan import manifest_key, plan_project, plan_run, unit_prefix
 from .transfer import BaseSpaceOpener, run_plan
 from .uploader import Uploader
 
@@ -81,7 +81,8 @@ def aws_clients(concurrency: int):
 
 
 def check_existing_manifest(s3, bucket: str, key: str, include_bcl: bool) -> None:
-    """A finished unit only counts as done if it covered what this job was asked to copy."""
+    """A finished run unit only counts as done if it covered what this job was asked to copy.
+    (Project units have no BCL option.)"""
     manifest = json.loads(s3.get_object(Bucket=bucket, Key=key)["Body"].read())
     had_bcl = bool(manifest.get("transfer", {}).get("options", {}).get("include_bcl"))
     if include_bcl and not had_bcl:
@@ -116,10 +117,21 @@ def _run(args: argparse.Namespace) -> int:
                    token.strip())
     opener = BaseSpaceOpener(bs)
     overrides = Overrides.load(args.overrides)
+    uploader = Uploader(s3, bucket)
+
+    # A finished unit stays finished, even if the source has since been archived or the
+    # project gained datasets: check the destination before any source-readiness checks.
+    done_key = manifest_key(unit_prefix(require_run_id(args.run_id), args.unit, args.source_id))
+    if not args.dry_run and uploader.head(done_key) is not None:
+        if args.unit == "run":
+            check_existing_manifest(s3, bucket, done_key, args.include_bcl)
+        log.info("already complete", extra={"manifest": done_key})
+        return 0
 
     if args.unit == "run":
         def read_text(f):
-            resp, src = opener(f, False)
+            # Fresh URL: the one cached from the listing may have expired during paging.
+            resp, src = opener(f, True)
             try:
                 return src.stream.read(f.size + 1).decode("utf-8-sig")
             finally:
@@ -129,7 +141,6 @@ def _run(args: argparse.Namespace) -> int:
     else:
         plan = plan_project(bs, args.source_id, args.run_id, overrides)
 
-    uploader = Uploader(s3, bucket)
     if args.dry_run:
         print(json.dumps({
             "prefix": plan.prefix, "files": len(plan.tasks), "excluded": plan.excluded,
@@ -137,10 +148,6 @@ def _run(args: argparse.Namespace) -> int:
             "biosamples": {k: len(v) for k, v in plan.biosamples().items()},
             "sample_keys": [t.key for t in plan.tasks[:10]],
         }, indent=1))
-        return 0
-    if uploader.head(plan.manifest_key) is not None:
-        check_existing_manifest(s3, bucket, plan.manifest_key, args.include_bcl)
-        log.info("already complete", extra={"manifest": plan.manifest_key})
         return 0
 
     run_plan(plan, uploader, opener, args.concurrency,
