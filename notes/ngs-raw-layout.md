@@ -126,12 +126,12 @@ polling is the only option. Each poll:
 
 - lists runs created in the last 14 days and skips runs BaseSpace is still receiving;
 - reads the run's `SampleSheet.csv`: `RunName` must be an `NGSR` ID (else "not a LIMS run");
-- run unit: submitted unless its manifest exists or a job with the same name
-  (`NGSR001-bs-run-<id>`) is queued, running or failed;
+- run unit: submitted unless its manifest exists or Batch lists a job with the same name
+  (`NGSR001-bs-run-<id>`) in any state (one `ListJobs` lookup by name);
 - project units: from `[Cloud_Data] ProjectName`, matched to BaseSpace projects by exact name,
-  submitted once every dataset is `Completed` and there are at least as many datasets as the
-  sheet assigns samples. This "FASTQ generation finished" test is checked only against the
-  trial data (CLI-uploaded datasets), not a real BaseSpace FASTQ generation run.
+  submitted once every dataset is `Completed` and every `Sample_ID` the sheet assigns to the
+  project has a FASTQ there. This "FASTQ generation finished" test is checked only against
+  the trial data (CLI-uploaded datasets), not a real BaseSpace FASTQ generation run.
 - FAILED jobs aren't resubmitted automatically; resubmit by hand after fixing the cause.
 
 The poller can only read the token, HEAD manifests, and submit/list jobs; it can't write to

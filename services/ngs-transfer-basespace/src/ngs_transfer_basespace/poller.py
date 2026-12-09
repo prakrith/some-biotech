@@ -1,12 +1,13 @@
 """Phase-2 trigger (Lambda, on an EventBridge Scheduler schedule).
 
 Finds BaseSpace runs and projects that are ready to copy and submits one Batch transfer job
-per source unit. Safe to run repeatedly: a unit is skipped if its manifest exists or a job
-with its (deterministic) name is queued, running or recently failed.
+per source unit. Safe to run repeatedly: a unit is skipped if its manifest exists or Batch
+still lists a job with its (deterministic) name in any state, including FAILED (a person
+resubmits those after fixing the cause).
 
     run unit      ready when BaseSpace has finished receiving the run
-    project unit  ready when every dataset is Completed and the project has at least as many
-                  datasets as the sample sheet assigns it samples (FASTQ generation finished)
+    project unit  ready when every dataset is Completed and every sample the sheet assigns to
+                  the project has a FASTQ in it (FASTQ generation finished)
 
 The NGSR ID comes from the sample sheet ([Header] RunName); projects from [Cloud_Data]
 ProjectName, matched to BaseSpace projects by exact name. An override file (trial data)
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import logging
 import os
+import posixpath
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -34,9 +36,9 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 
 from .basespace import BaseSpace, SourceFile
-from .errors import PermanentError, TransientError
-from .ids import RUN_ID_RE, Overrides
-from .logs import setup_logging
+from .errors import PermanentError
+from .ids import RUN_ID_RE, Overrides, fastq_sample_name
+from .logs import redact, setup_logging
 from .plan import (
     SampleSheet,
     check_dataset_ready,
@@ -47,11 +49,6 @@ from .plan import (
 )
 
 log = logging.getLogger(__name__)
-
-# Job states that mean "don't submit again". FAILED is included so a permanent failure isn't
-# resubmitted every hour; a person resubmits it after fixing the cause.
-BLOCKING_STATES = ("SUBMITTED", "PENDING", "RUNNABLE", "STARTING", "RUNNING", "FAILED")
-
 
 @dataclass(frozen=True)
 class Job:
@@ -106,7 +103,6 @@ class Poller:
         self.dry_run = dry_run
         self.read_text = read_text or self._download_text
         self._projects_by_name: dict[str, list[str]] | None = None
-        self._blocking_jobs: set[str] | None = None
         self.result = Result()
 
     # --- entry ---------------------------------------------------------------------------
@@ -118,9 +114,11 @@ class Poller:
             source_id = str(run.get("V1Pre3Id") or run["Id"])
             try:
                 self._poll_run(source_id, run)
-            except (TransientError, PermanentError, requests.RequestException, ClientError) as e:
+            # One bad run (API error, undecodable sheet, ...) mustn't stop the rest of the poll.
+            except Exception as e:
                 self.result.errors += 1
-                log.error("run poll failed", extra={"source_id": source_id, "error": str(e)})
+                log.error("run poll failed", extra={"source_id": source_id,
+                                                    "error": f"{type(e).__name__}: {redact(e)}"})
         log.info("poll complete", extra=self.result.as_dict())
         return self.result
 
@@ -151,30 +149,36 @@ class Poller:
         for project_id, expected in self._projects_for(run_id, sheet):
             self._poll_project(run_id, project_id, expected)
 
-    def _projects_for(self, run_id: str, sheet: SampleSheet) -> list[tuple[str, int]]:
-        """(project ID, number of samples the sheet sends to it)."""
+    def _projects_for(self, run_id: str, sheet: SampleSheet) -> list[tuple[str, set[str]]]:
+        """(project ID, FASTQ sample names that must be in it)."""
         pinned = [p for p, r in self.overrides.run_by_basespace_project.items() if r == run_id]
         if pinned:
-            return [(p, len(sheet.samples)) for p in pinned]
+            # Trial data: the override's sample names are the FASTQ names in the project.
+            expected = set(self.overrides.biosamples) or set(sheet.samples)
+            return [(p, expected) for p in pinned]
+        by_project: dict[str, set[str]] = {}
+        for sample, project in sheet.projects.items():
+            by_project.setdefault(project, set()).add(sample)
         out = []
-        for name, count in Counter(sheet.projects.values()).items():
+        for name, samples in by_project.items():
             ids = self._project_ids(name)
             if not ids:
                 self._skip("project_not_found", run_id=run_id, project=name)
             elif len(ids) > 1:
                 self._skip("project_name_ambiguous", run_id=run_id, project=name, ids=ids)
             else:
-                out.append((ids[0], count))
+                out.append((ids[0], samples))
         return out
 
     def _project_ids(self, name: str) -> list[str]:
         if self._projects_by_name is None:
-            self._projects_by_name = {}
+            index: dict[str, list[str]] = {}
             for p in self.bs.projects():
-                self._projects_by_name.setdefault(p["Name"], []).append(str(p["Id"]))
+                index.setdefault(p["Name"], []).append(str(p["Id"]))
+            self._projects_by_name = index  # only once the whole listing succeeded
         return self._projects_by_name.get(name, [])
 
-    def _poll_project(self, run_id: str, project_id: str, expected: int) -> None:
+    def _poll_project(self, run_id: str, project_id: str, expected: set[str]) -> None:
         job = Job(run_id, "project", project_id)
         if self._manifest_exists(job):  # don't list datasets of finished projects
             return self._skip("complete", job=job.name)
@@ -184,10 +188,17 @@ class Poller:
                 check_dataset_ready(ds)
         except PermanentError as e:
             return self._skip("project_not_ready", job=job.name, detail=str(e))
-        if len(datasets) < expected:
-            return self._skip(
-                "project_incomplete", job=job.name, datasets=len(datasets), expected=expected
-            )
+        # Every expected sample needs a FASTQ in a Completed dataset; counting datasets isn't
+        # enough (report datasets would stand in for missing samples).
+        found = {
+            fastq_sample_name(posixpath.basename(f.path))
+            for ds in datasets
+            for f in self.bs.dataset_files(ds["Id"])
+        }
+        missing = sorted(expected - found)
+        if missing:
+            return self._skip("project_incomplete", job=job.name, missing=len(missing),
+                              e_g=missing[:3])
         self._consider(job)
 
     # --- submit ----------------------------------------------------------------------------
@@ -202,14 +213,17 @@ class Poller:
                 return False
             raise
 
-    def _blocking(self) -> set[str]:
-        if self._blocking_jobs is None:
-            self._blocking_jobs = set()
-            pages = self.batch.get_paginator("list_jobs")
-            for state in BLOCKING_STATES:
-                for page in pages.paginate(jobQueue=self.job_queue, jobStatus=state):
-                    self._blocking_jobs.update(j["jobName"] for j in page["jobSummaryList"])
-        return self._blocking_jobs
+    def _existing_job_status(self, name: str) -> str | None:
+        """Status of a job with this exact name, in any state. With a JOB_NAME filter, ListJobs
+        ignores jobStatus and returns every state (case-insensitive match)."""
+        pages = self.batch.get_paginator("list_jobs").paginate(
+            jobQueue=self.job_queue, filters=[{"name": "JOB_NAME", "values": [name]}]
+        )
+        for page in pages:
+            for j in page["jobSummaryList"]:
+                if j["jobName"].lower() == name.lower():
+                    return j["status"]
+        return None
 
     def _consider(self, job: Job) -> None:
         if job.unit == "run" and self._manifest_exists(job):
@@ -218,8 +232,9 @@ class Poller:
             self.result.submitted.append(job.name)
             log.info("would submit (dry run)", extra={"job": job.name})
             return None
-        if job.name in self._blocking():
-            return self._skip("job_exists", job=job.name)
+        status = self._existing_job_status(job.name)
+        if status is not None:
+            return self._skip("job_exists", job=job.name, status=status)
         self.batch.submit_job(
             jobName=job.name,
             jobQueue=self.job_queue,
@@ -232,7 +247,6 @@ class Poller:
                 "overrides": self.job_overrides_path,
             },
         )
-        self._blocking_jobs.add(job.name)
         self.result.submitted.append(job.name)
         log.info("submitted", extra={"job": job.name})
         return None

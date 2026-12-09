@@ -4,7 +4,16 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
+
+# requests/urllib3 errors embed the URL, and a presigned URL's query string is a credential.
+_QUERY = re.compile(r"\?[^\s'\"]*")
+
+
+def redact(text: object) -> str:
+    """Drop URL query strings (presigned S3 credentials) from an error message."""
+    return _QUERY.sub("?<redacted>", str(text))
 
 _STD = set(vars(logging.makeLogRecord({})))
 

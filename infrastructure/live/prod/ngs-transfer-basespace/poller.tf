@@ -73,6 +73,13 @@ data "aws_iam_policy_document" "poller" {
     resources = [local.job_queue_arn, local.job_def_arn, "${local.job_def_arn}:*"]
   }
 
+  # Active tracing (aws_lambda_function.poller) needs these; they don't support resource scoping.
+  statement {
+    sid       = "WriteTraces"
+    actions   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+    resources = ["*"]
+  }
+
   statement {
     sid       = "ListTransferJobs"
     actions   = ["batch:ListJobs"]

@@ -39,6 +39,15 @@ class FakeBS:
         self.dataset_calls += 1
         return iter(self.datasets.get(pid, []))
 
+    def dataset_files(self, ds_id):
+        for d in self.datasets_flat():
+            if d["Id"] == ds_id:
+                return iter(SourceFile(f"{ds_id}-{n}", n, 1, None, None) for n in d["files"])
+        return iter([])
+
+    def datasets_flat(self):
+        return [d for ds_list in self.datasets.values() for d in ds_list]
+
 
 def run(rid, created="2026-12-08T10:00:00.0000000Z", status="Complete",
         uploaded="2026-12-08T12:00:00.0000000Z"):
@@ -46,8 +55,14 @@ def run(rid, created="2026-12-08T10:00:00.0000000Z", status="Complete",
             "DateUploadCompleted": uploaded, "IsArchived": False}
 
 
-def ds(n, status="Completed"):
-    return [{"Id": f"ds.{i}", "Name": f"BSMP00{i}_L1", "UploadStatus": status} for i in range(n)]
+def ds(samples=("BSMP001", "BSMP002"), status="Completed", extra=()):
+    """One FASTQ dataset per sample, plus non-FASTQ datasets named in `extra`."""
+    out = [{"Id": f"ds.{s}", "Name": f"{s}_L1", "UploadStatus": status,
+            "files": [f"{s}_S1_L001_R1_001.fastq.gz", f"{s}_S1_L001_R2_001.fastq.gz"]}
+           for s in samples]
+    out += [{"Id": f"ds.{e}", "Name": e, "UploadStatus": status,
+             "files": ["Reports/fastq_list.csv"]} for e in extra]
+    return out
 
 
 class FakeS3:
@@ -62,6 +77,8 @@ class FakeS3:
 
 
 class FakeBatch:
+    """ListJobs with a JOB_NAME filter: every status, case-insensitive (AWS API reference)."""
+
     def __init__(self, existing=()):
         self.existing = list(existing)
         self.submitted = []
@@ -70,9 +87,12 @@ class FakeBatch:
         batch = self
 
         class P:
-            def paginate(self, jobQueue, jobStatus):
-                yield {"jobSummaryList": [{"jobName": n} for n, s in batch.existing
-                                          if s == jobStatus]}
+            def paginate(self, jobQueue, filters):
+                (f,) = filters
+                assert f["name"] == "JOB_NAME"
+                want = f["values"][0].lower()
+                yield {"jobSummaryList": [{"jobName": n, "status": s} for n, s in batch.existing
+                                          if n.lower() == want]}
         return P()
 
     def submit_job(self, **kw):
@@ -87,7 +107,7 @@ def make(bs, s3=None, batch=None, overrides=None, dry_run=False):
 
 def standard_bs(**kw):
     defaults = dict(runs=[run("100")], sheets={"100": sheet()},
-                    projects=[{"Id": "900", "Name": "NGSR001"}], datasets={"900": ds(2)})
+                    projects=[{"Id": "900", "Name": "NGSR001"}], datasets={"900": ds()})
     defaults.update(kw)
     return FakeBS(**defaults)
 
@@ -129,10 +149,16 @@ def test_missing_samplesheet_skipped():
 
 
 def test_project_waits_for_all_samples_and_completed_datasets():
-    r = make(standard_bs(datasets={"900": ds(1)})).poll()
+    r = make(standard_bs(datasets={"900": ds(["BSMP001"])})).poll()
     assert r.submitted == ["NGSR001-bs-run-100"] and r.skipped["project_incomplete"] == 1
-    r = make(standard_bs(datasets={"900": ds(2, status="Pending")})).poll()
+    r = make(standard_bs(datasets={"900": ds(status="Pending")})).poll()
     assert r.skipped["project_not_ready"] == 1
+
+
+def test_report_dataset_does_not_stand_in_for_a_missing_sample():
+    # Codex P1: 2 datasets for 2 samples, but one is a report; BSMP002 isn't there yet.
+    r = make(standard_bs(datasets={"900": ds(["BSMP001"], extra=["Fastq Report"])})).poll()
+    assert r.submitted == ["NGSR001-bs-run-100"] and r.skipped["project_incomplete"] == 1
 
 
 def test_project_not_found_or_ambiguous():
@@ -152,8 +178,8 @@ def test_completed_units_skip_without_listing_datasets():
     assert bs.dataset_calls == 0
 
 
-def test_existing_or_failed_job_not_resubmitted():
-    batch = FakeBatch(existing=[("NGSR001-bs-run-100", "RUNNING"),
+def test_existing_job_in_any_state_is_not_resubmitted():
+    batch = FakeBatch(existing=[("ngsr001-bs-run-100", "RUNNABLE"),  # case-insensitive
                                 ("NGSR001-bs-project-900", "FAILED")])
     r = make(standard_bs(), batch=batch).poll()
     assert r.submitted == [] and r.skipped["job_exists"] == 2 and batch.submitted == []
@@ -179,7 +205,7 @@ def test_overrides_supply_run_and_project_ids():
     o = Overrides(run_by_basespace_run={"100": "NGSR001"},
                   run_by_basespace_project={"378853479": "NGSR001"})
     bs = standard_bs(sheets={"100": sheet(run_name="NEB_trial", project="whatever")},
-                     projects=[], datasets={"378853479": ds(3)})
+                     projects=[], datasets={"378853479": ds()})
     r = make(bs, overrides=o).poll()
     assert r.submitted == ["NGSR001-bs-run-100", "NGSR001-bs-project-378853479"]
 
@@ -198,3 +224,50 @@ def test_one_bad_run_does_not_stop_the_poll():
     bs.run_root_files = flaky
     r = make(bs).poll()
     assert r.errors == 1 and "NGSR001-bs-run-100" in r.submitted
+
+
+def test_undecodable_samplesheet_only_fails_that_run():
+    bs = standard_bs(runs=[run("1"), run("100")], sheets={"1": "x", "100": sheet()})
+    poller = make(bs)
+
+    def read_text(f):
+        if f.id == "ss-1":
+            raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+        return bs.sheets["100"]
+
+    poller.read_text = read_text
+    r = poller.poll()
+    assert r.errors == 1 and "NGSR001-bs-run-100" in r.submitted
+
+
+def test_errors_are_logged_without_presigned_queries(caplog):
+    import requests
+
+    bs = standard_bs()
+    poller = make(bs)
+
+    def read_text(f):
+        raise requests.ConnectionError(
+            "Max retries exceeded with url: /SampleSheet.csv?X-Amz-Signature=secret")
+
+    poller.read_text = read_text
+    poller.poll()
+    assert "X-Amz-Signature" not in caplog.text and "?<redacted>" in caplog.text
+
+
+def test_failed_project_listing_is_not_cached():
+    calls = {"n": 0}
+    bs = standard_bs(runs=[run("1"), run("100")], sheets={"1": sheet(), "100": sheet()})
+    real = bs.projects
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] == 1:
+            yield {"Id": "900", "Name": "NGSR001"}
+            raise RuntimeError("page 2 failed")
+        yield from real()
+
+    bs.projects = flaky
+    r = make(bs).poll()
+    # The second run re-lists instead of using a partial index.
+    assert r.errors == 1 and calls["n"] == 2

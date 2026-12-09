@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -16,19 +15,13 @@ from botocore.exceptions import ClientError
 from . import __version__
 from .basespace import BaseSpace, SourceFile
 from .errors import PermanentError, TransientError
+from .logs import redact
 from .plan import FileTask, Plan
 from .uploader import Result, Source, Uploader
 
 log = logging.getLogger(__name__)
 
 FILE_ATTEMPTS = 3
-
-# requests/urllib3 errors embed the URL, and a presigned URL's query string is a credential.
-_QUERY = re.compile(r"\?[^\s'\"]*")
-
-
-def redact(text: object) -> str:
-    return _QUERY.sub("?<redacted>", str(text))
 
 
 def now() -> str:
