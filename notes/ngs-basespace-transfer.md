@@ -29,8 +29,9 @@ Design: see [ngs-raw-layout.md](ngs-raw-layout.md) (including "IDs and where the
   default token also has write and move-to-trash scopes.
 - Readiness: the v2 project dataset listing returns each dataset's `UploadStatus` and its app
   session's `ExecutionStatus` in one call (checked Dec 2026 on the trial project, where all 34
-  datasets came from CLI uploads, each its own app session, all `Complete`). Not yet seen: a
-  real BCL Convert run while it's running.
+  datasets came from CLI uploads, each its own app session, all `Complete`). In a real BCL
+  Convert run, datasets appeared 30 seconds to 6.5 minutes before the analysis was `Complete`
+  ([basespace-requeue-test.md](basespace-requeue-test.md)).
 - Trial account: the run's `ExperimentName` and the project's `Name` are identical, which
   suggests the project took its name from the run.
 - In the trial (US) account, file content is served from Illumina's S3 bucket in us-east-1
