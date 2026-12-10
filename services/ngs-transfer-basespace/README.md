@@ -1,42 +1,45 @@
 # ngs-transfer-basespace
 
-Copies one BaseSpace **run** or **project** into `ngs-raw` under its LIMS Sequencing Run ID,
-write-once and checksummed. Layout and rules: [notes/ngs-raw-layout.md](../../notes/ngs-raw-layout.md).
-Infrastructure: [infrastructure/live/prod/ngs-transfer-basespace](../../infrastructure/live/prod/ngs-transfer-basespace).
+Copies one BaseSpace **project** into `ngs-raw` under its LIMS Sequencing Run ID, using
+Illumina's `bs` CLI, `md5sum` and the AWS CLI. Design (rules, statuses, layout):
+[notes/ngs-raw-layout.md](../../notes/ngs-raw-layout.md). Infrastructure:
+[infrastructure/live/prod/ngs-transfer-basespace](../../infrastructure/live/prod/ngs-transfer-basespace).
 
 ```
-NGSR001/bs-run-250990772/...            run files (BCLs under Data/ only with --include-bcl true)
-NGSR001/bs-project-378853479/...        FASTQs (flat) + other datasets under <dataset name>/
-NGSR001/bs-*/_transfer/manifest.json    written last = complete
+NGSR001/bs-project-401234567/<dataset name>/...        each dataset as bs downloads it
+NGSR001/bs-project-401234567/_transfer/md5sums.txt     every file's MD5 (md5sum -c format)
+NGSR001/bs-project-401234567/_transfer/transfer.json   what was copied and skipped
 ```
 
-## How it works
+## How the job works
 
-1. **Plan**: list the source files and map them to keys. Fails before writing anything if an
-   ID is wrong or two files map to one key.
-   - Run: the `NGSR` ID must match the sample sheet's `[Header] RunName`.
-   - Project: each FASTQ dataset's sample name must be a `BSMP` ID.
-   - `--overrides` (trial data only) supplies these IDs instead; see `lims/fixtures/`.
-2. **Copy** files in parallel (`--concurrency`, default 8). Each file streams from BaseSpace's
-   presigned S3 URL into S3: PutObject up to 16 MiB, multipart above. Nothing touches local disk.
-   - Every write sends `If-None-Match: *` and a full-object CRC64NVME that S3 verifies.
-   - MD5 is computed on the way through, and the source's S3 ETag is recomputed and checked.
-   - A key that already exists is re-hashed from the source and compared, never overwritten.
-3. **Manifest** (`_transfer/manifest.json`) is written last with per-file size, MD5, CRC64NVME,
-   source IDs and biosample mapping. If it already exists, the job exits 0, unless it was
-   written without BCLs and this job asks for them (exit 2: adding BCLs later isn't supported).
+`src/ngs_transfer_basespace/job.py`, one AWS Batch (Fargate) job per project. Its row in the
+`ngs-transfers` table must be `SUBMITTED`, with an `ngsr_id`.
 
-The job refuses (exit 2) runs BaseSpace hasn't finished receiving (status Running / Paused /
-Uploading, or no upload-completed date) and projects with any dataset not `Completed`, so a
-manifest never marks a partial copy as complete. Archived or deleted file data is refused too.
+1. **Claim** the row: `SUBMITTED` → `RUNNING` (or continue its own `RUNNING` row on a Batch
+   retry). Any other state: the job exits without touching the row.
+2. **Choose** what to copy (`bs list datasets`): skip datasets from older BCL Convert analyses
+   (a requeue) and datasets marked QC Failed. Then, before downloading anything, stop if:
+   - a FASTQ's sample name isn't a BSMP ID or `Undetermined` → row `UNMATCHED`;
+   - two datasets share a name, a dataset isn't finished in BaseSpace, or one is larger than
+     the disk allows (`MAX_DATASET_GIB`) → row `FAILED`.
+3. **Copy** one dataset at a time into `/scratch`: `bs download dataset`, check every file
+   against the size BaseSpace lists, `md5sum`, `aws s3 sync --size-only`, delete.
+4. **Record** `_transfer/md5sums.txt` and `_transfer/transfer.json`.
+5. Row → `COMPLETE` with `files`, `bytes` (BaseSpace's files) and `skipped`, or `FAILED`
+   with the error.
 
-Exit codes: `0` done, `1` retryable (network, short reads), `2` permanent (IDs, conflicting
-content). Batch retries only exit 1 / infrastructure failures.
+Exit code 0 means `COMPLETE`; anything else, the row says why (or, if the job couldn't update
+it, the poller's stuck-row cleanup marks it `FAILED`). Batch retries only failures to start the
+container (`batch.tf`).
+
+`--dry-run` does step 2 only and prints the plan. It needs only a BaseSpace token.
 
 ## BaseSpace token
 
-The job reads a **dedicated read-only token** from Secrets Manager (`ngs-transfer/basespace`).
-Don't reuse the `bs` CLI's default token: it also has write and move-to-trash scopes.
+The job reads a **dedicated read-only token**, passed by Batch from Secrets Manager
+(`ngs-transfer/basespace`) as `BASESPACE_ACCESS_TOKEN`, the variable `bs` reads. Don't reuse
+the `bs` CLI's default token: it also has write and move-to-trash scopes.
 
 ```sh
 bs auth --config ngs-transfer --scopes "READ GLOBAL,BROWSE GLOBAL"   # approve in the browser
@@ -53,50 +56,55 @@ For LocalStack, prefix the second command with
 ```sh
 cd services/ngs-transfer-basespace
 uv sync
-uv run ruff check . && uv run pytest        # LocalStack tests skip if it isn't running
-
-# Run against LocalStack (bootstrap, ngs-data and the transfer stack applied; token loaded)
-export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1 \
-  AWS_ENDPOINT_URL=http://localhost:4566 \
-  NGS_RAW_BUCKET=somebiotech-prod-ngs-raw BASESPACE_SECRET_ID=ngs-transfer/basespace
-uv run ngs-transfer-basespace --unit run --source-id 250990772 --run-id NGSR001 \
-  --overrides ../../lims/fixtures/basespace-trial.yaml --dry-run
+uv run ruff check . && uv run pytest
 ```
 
-Image (build context is the repo root; see `.dockerignore`):
+The selection rules are tested on a real project listing (`tests/data/ngsr002_datasets.json`:
+BaseSpace project `NGSR002_requeue_test`, a BCL Convert run plus a requeue; user fields removed).
+
+Image (arm64; build context is the repo root, see `.dockerignore`). `bs` and the AWS CLI are
+pinned by version and SHA-256 in the `Dockerfile`:
 
 ```sh
-docker build -f services/ngs-transfer-basespace/Dockerfile -t ngs-transfer-basespace .
+docker build -f services/ngs-transfer-basespace/Dockerfile -t ngs-transfer-basespace:dev .
+```
+
+Run it against real BaseSpace and LocalStack (S3 and the status table), with the token from the
+LocalStack secret. Never echo the token; `-e NAME` passes it without putting it on the command line:
+
+```sh
+export BASESPACE_ACCESS_TOKEN="$(AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
+  AWS_DEFAULT_REGION=us-east-1 aws --endpoint-url http://localhost:4566 \
+  secretsmanager get-secret-value --secret-id ngs-transfer/basespace --query SecretString --output text)"
+
+# Plan only:
+docker run --rm -e BASESPACE_ACCESS_TOKEN ngs-transfer-basespace:dev \
+  --system basespace --project-id 531725311 --dry-run --ngsr-id NGSR002
+
+# Real copy into LocalStack (the row must exist and be SUBMITTED):
+docker run --rm --network host -e BASESPACE_ACCESS_TOKEN \
+  -e AWS_ENDPOINT_URL=http://localhost:4566 -e AWS_ACCESS_KEY_ID=test -e AWS_SECRET_ACCESS_KEY=test \
+  -e AWS_DEFAULT_REGION=us-east-1 -e NGS_RAW_BUCKET=somebiotech-prod-ngs-raw \
+  -e AWS_BATCH_JOB_ID=local-1 ngs-transfer-basespace:dev --system basespace --project-id 531725311
+```
+
+## Running on AWS Batch
+
+Normally the poller submits jobs. By hand: add (or edit) the project's row with `ngsr_id` and
+`status = SUBMITTED`, then:
+
+```sh
+aws batch submit-job --job-queue ngs-transfer-basespace --job-definition ngs-transfer-basespace \
+  --job-name basespace-401234567 --parameters project_id=401234567
 ```
 
 ## Poller (Lambda)
 
-`ngs_transfer_basespace.poller.handler` runs hourly (EventBridge Scheduler) and submits a Batch
-job for each run/project that's ready and not yet transferred. Rules: notes/ngs-raw-layout.md.
-It imports nothing that needs `awscrt`, so its package is small:
+**Switched off** (`poller.tf`: schedule `DISABLED`) until it's reworked for the status table:
+it still follows the earlier design (runs and projects, trial-data overrides) and would submit
+jobs with inputs the job no longer takes. Its code (`poller.py`, `basespace.py`, `plan.py`,
+`ids.py`, `lims/fixtures/`) goes with that rework.
 
 ```sh
 ./scripts/build-poller.sh          # → dist/poller.zip (arm64, Python 3.13, reproducible)
 ```
-
-Try it locally against real BaseSpace without submitting anything (`DRY_RUN=true`):
-
-```sh
-# with the LocalStack environment from above
-JOB_QUEUE=ngs-transfer-basespace JOB_DEFINITION=ngs-transfer-basespace DRY_RUN=true \
-  LOOKBACK_DAYS=2000 OVERRIDES=../../lims/fixtures/basespace-trial.yaml \
-  uv run python -c 'from ngs_transfer_basespace.poller import handler; print(handler({}, None))'
-```
-
-`OVERRIDES` is a path inside the package (`fixtures/basespace-trial.yaml` when deployed); the
-submitted job gets the same file under `/app/`.
-
-## Running on AWS Batch
-
-```sh
-aws batch submit-job --job-queue ngs-transfer-basespace --job-definition ngs-transfer-basespace \
-  --job-name NGSR001-bs-run-250990772 \
-  --parameters unit=run,source_id=250990772,run_id=NGSR001
-```
-
-Trial data: add `overrides=/app/fixtures/basespace-trial.yaml` to `--parameters`.

@@ -45,6 +45,23 @@ variable "job_memory_mib" {
   default     = 4096
 }
 
+variable "job_disk_gib" {
+  description = "Disk per transfer job in GiB (Fargate ephemeral storage: 21-200). Each dataset is downloaded here before upload, so it must fit."
+  type        = number
+  default     = 200
+
+  validation {
+    condition     = var.job_disk_gib >= 21 && var.job_disk_gib <= 200
+    error_message = "Fargate ephemeral storage is 21-200 GiB."
+  }
+}
+
+variable "transfers_table" {
+  description = "Name of the transfer status table (created in live/<env>/ngs-data)."
+  type        = string
+  default     = "ngs-transfers"
+}
+
 variable "job_timeout_hours" {
   description = "Kill a job attempt after this many hours (multi-TB NovaSeq X runs take hours)."
   type        = number

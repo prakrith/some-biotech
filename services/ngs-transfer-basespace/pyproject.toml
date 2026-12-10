@@ -1,16 +1,16 @@
 [project]
 name = "ngs-transfer-basespace"
 version = "0.1.0"
-description = "Copy BaseSpace runs and projects into the ngs-raw S3 bucket (write-once, verified)."
+description = "Copy BaseSpace projects into the ngs-raw S3 bucket (bs CLI + AWS CLI, checksummed)."
 requires-python = ">=3.13"
 dependencies = [
-    "boto3[crt]>=1.42",  # crt: CRC64NVME checksums (awscrt)
-    "requests>=2.32",
-    "pyyaml>=6.0",
+    "boto3>=1.42",
+    "requests>=2.32",  # poller (reworked in a later PR)
+    "pyyaml>=6.0",  # poller: trial-data overrides (goes with the poller rework)
 ]
 
 [project.scripts]
-ngs-transfer-basespace = "ngs_transfer_basespace.cli:main"
+ngs-transfer-basespace = "ngs_transfer_basespace.job:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.9"]
@@ -28,7 +28,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "S"]
 ignore = []
 
 [tool.ruff.lint.per-file-ignores]
-# Tests: asserts, MD5 to build expected ETags, LocalStack dummy credentials.
+# Tests: asserts, MD5 to build expected ETags (poller fakes), dummy credentials.
 "tests/**" = ["S101", "S106", "S324"]
 
 [tool.pytest.ini_options]

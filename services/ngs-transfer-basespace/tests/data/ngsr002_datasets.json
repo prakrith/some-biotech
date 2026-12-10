@@ -1,0 +1,1234 @@
+[
+ {
+  "Id": "ds.c2152ac363ab41a0b1dd13d92796d4cc",
+  "Name": "BCL Convert Logs",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 2769,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.ecc6c8d57ebb4c538fd1ece1e6147944",
+  "Name": "BCL Convert Logs",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 2756,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.4f758a86c14f4ec19b410e6a6329826b",
+  "Name": "BCL Convert Reports",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 3809814,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.6fc1ddb7574c489ca2bda58348a22cac",
+  "Name": "BCL Convert Reports",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 3969427,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.0df6d64edb3348c59743699d2a6a8d96",
+  "Name": "BCL Convert Reports for NGSR002_requeue_test",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1024195,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.95276ce32fcd4bf4aa0824fed517b017",
+  "Name": "BCL Convert Reports for NGSR002_requeue_test",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 975668,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.d0ce4d051be2491388b6ad38e115a05e",
+  "Name": "BSMP001",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1289055419,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.edad474a37934c7db1fc647190c9f813",
+  "Name": "BSMP001",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.05f94d2a9de4463e9075bf64947e6b14",
+  "Name": "BSMP002",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.8b2e15decdd946f7a83ad2cd9d215239",
+  "Name": "BSMP002",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1268200312,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.1bb137882b694d1b9ed45d3da5dc4b20",
+  "Name": "BSMP003",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1029051448,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.3a8b8e63da8b4084a4ac8f730b5f8905",
+  "Name": "BSMP003",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 549,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.07d205491344481f869e2341cc71ca66",
+  "Name": "BSMP004",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.81292e4821864281a0c0378a19f17a66",
+  "Name": "BSMP004",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1284212051,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.5201efa144354814baa35738ed6fb973",
+  "Name": "BSMP005",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 449695,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.5bfc064f73d94a35a0ff291d359845a6",
+  "Name": "BSMP005",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 853228533,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.08ce96c92584493dabbae0ea050fd5ee",
+  "Name": "BSMP006",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.958804af85834ab7b55a51b01dd2b97f",
+  "Name": "BSMP006",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1115709794,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.6dac0cc4255c423c99d1f79a00013096",
+  "Name": "BSMP007",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 894938213,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.b45a71a552a04077924610225681db5a",
+  "Name": "BSMP007",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.aa28badc947e403497fa697575b0a9e0",
+  "Name": "BSMP008",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 14612,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.b48397e302ba440bb7b80f37aba602e6",
+  "Name": "BSMP008",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1029825113,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.9ba2fa0cdddd440cbda164438b90dba2",
+  "Name": "BSMP009",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1325730066,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.d987f66b3c724b72b11925f802bfd742",
+  "Name": "BSMP009",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.1509a8f1a7cb4badae76e796498f22c6",
+  "Name": "BSMP010",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.6619eefcf892465a8aecb911a8dee821",
+  "Name": "BSMP010",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1124087395,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.0c978e69f65d41a2886481c46fde30ae",
+  "Name": "BSMP011",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 863658229,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.38ad616e50134100b8c91d508576b682",
+  "Name": "BSMP011",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.16ad73dcbc4d433eb21eda6f0d77e0e4",
+  "Name": "BSMP012",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1111077750,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.f0ed5349935241679c6e054a28b411f0",
+  "Name": "BSMP012",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.1152cfeb91d34e969ee2e4491b8a088f",
+  "Name": "BSMP013",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.13573c0a756943a4a57495e5564f782a",
+  "Name": "BSMP013",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 890655975,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.673a7d71cc1f46268e1ec9ae2313473b",
+  "Name": "BSMP014",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 38222,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.bcb9705aca5f47678d603f2d1ba2440e",
+  "Name": "BSMP014",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 981198516,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.06c3befea50b42f2a48c71f2e23f09d8",
+  "Name": "BSMP015",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.8bfc105ba56f4ccb9b8d7db22ab92fc2",
+  "Name": "BSMP015",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1259718441,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.780b851dd0bf44d2bdd17d29050e92d1",
+  "Name": "BSMP016",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.aff4a2b0ddc745f59bb48287c42529ba",
+  "Name": "BSMP016",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1100037716,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.730e00235bdc4fd4a4987950251a62bc",
+  "Name": "BSMP017",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1308479010,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.973492c0c5b94fe4b127db2fd454f7c2",
+  "Name": "BSMP017",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 858,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.266d18efe0344158a8de748b8b1b605f",
+  "Name": "BSMP018",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1285098753,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.dc751d5ef47d4d60ae011cae66a401eb",
+  "Name": "BSMP018",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 449,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.2a4b113332fd42f2ac4801ff23739677",
+  "Name": "BSMP019",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.de6167bf9a2c4cf8bf57c7a0161eb236",
+  "Name": "BSMP019",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 811035455,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.5d6d2836c1814df3bf1322551c8ffce0",
+  "Name": "BSMP020",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 958436241,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.96ab7fa3d51f4bc5bfd47d782a958004",
+  "Name": "BSMP020",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.cd52a6b34cd34b6492ab3f4bbebd8e2c",
+  "Name": "BSMP021",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 569,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.d7333fc2b6d0438485fb1301d7283796",
+  "Name": "BSMP021",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 857211053,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.37b705d0ac3e4d6f80bc6a8dcb9ff55b",
+  "Name": "BSMP022",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 795898999,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.bd1bc32a63ae4544bcb89b50bb4502e9",
+  "Name": "BSMP022",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.08c7425b051c4b3284b95030908e4de1",
+  "Name": "BSMP023",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.4b2eda5f236d469e9facb3b25699d5bc",
+  "Name": "BSMP023",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 870907229,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.4c934e2c175742af8ab563f2a04c5ad4",
+  "Name": "BSMP024",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.e795b0a728364fabbf5fae3ee0d71adb",
+  "Name": "BSMP024",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 834744869,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.0c547fea5ea7437da309566446a70b7b",
+  "Name": "BSMP025",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.3357a47aa65140e0812d13a351b4e371",
+  "Name": "BSMP025",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1449024277,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.a6e923eb1643441eaa263791e3cdb0af",
+  "Name": "BSMP026",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 581,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.b1506b732d594e1a8cd2a2b1a5602ca8",
+  "Name": "BSMP026",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1620938446,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.c6a8af60703b4512b64373df656ba131",
+  "Name": "BSMP027",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.e74d98693bb9415698549698d6b7d2bd",
+  "Name": "BSMP027",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 386711603,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.bf0bc8ee1d084ef19d33d0beb96e4a81",
+  "Name": "BSMP028",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 465565528,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.e85266d0acdc462ebfea42e7bcd1fedc",
+  "Name": "BSMP028",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.6de494340a4847b88f0539f49c8db08c",
+  "Name": "BSMP029",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 1924175149,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.ce5809a64dc944b6b040fc34c674918b",
+  "Name": "BSMP029",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.cf79efcbb5d246f58ddce6399d5a0f00",
+  "Name": "BSMP030",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 668976621,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.dce7e897a62a4c80a0a1f93d124ba503",
+  "Name": "BSMP030",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.74d68fa6697245a5b05a5b929363b326",
+  "Name": "BSMP031",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 432787018,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.7c077685aa6548bf9cd4193e8bc4d68d",
+  "Name": "BSMP031",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 16198,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.c502e10442ae43dbab8daf0161fe80ee",
+  "Name": "BSMP032",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 448233151,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.d0986667a7914322be7a0cb4b85228e5",
+  "Name": "BSMP032",
+  "QcStatus": "QcFailed",
+  "UploadStatus": "Completed",
+  "TotalSize": 40,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.c6bc04f08bd04508be49468cbbaa48a7",
+  "Name": "Extra Files (BCL_Convert_4-6-2-d23c4b 2026-12-10 01:10:40Z)",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 59925,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.3d3194fb66124678ae98640404ebc35e",
+  "Name": "Extra Files (BCL_Convert_4-6-2-d23c4b 2026-12-10 01:48:50Z)",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 60719,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.e0f0caddf0cf4a3c8fdda0c6b355f2a7",
+  "Name": "ICA Logs (BCL_Convert_4-6-2-d23c4b 2026-12-10 01:10:40Z)",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 6286412,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.5163cc0af4874d5c8028e275ea432dde",
+  "Name": "ICA Logs (BCL_Convert_4-6-2-d23c4b 2026-12-10 01:48:50Z)",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 6290561,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.ad98e4ab12f54456b5ea97cf3214b230",
+  "Name": "SampleSheet.csv",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 2399,
+  "AppSession": {
+   "Id": "984522545",
+   "Name": "Fixed sample sheet (IndexOrientation Reverse)",
+   "DateCreated": "2026-12-10T01:46:18Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BaseSpace CLI"
+   }
+  }
+ },
+ {
+  "Id": "ds.5a9356878ee4486e9aa0de6707c5a6e3",
+  "Name": "Undetermined_from_NGSR002",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 5686235108,
+  "AppSession": {
+   "Id": "984730747",
+   "Name": "BCL Convert NGSR002 fixed sheet (CLI)",
+   "DateCreated": "2026-12-10T01:48:50Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ },
+ {
+  "Id": "ds.7ae76417657648f786b8a772b59705ac",
+  "Name": "Undetermined_from_NGSR002",
+  "QcStatus": "Undefined",
+  "UploadStatus": "Completed",
+  "TotalSize": 41084454737,
+  "AppSession": {
+   "Id": "984634687",
+   "Name": "BCL Convert 12/09/2026 20:10:18",
+   "DateCreated": "2026-12-10T01:10:40Z",
+   "ExecutionStatus": "Complete",
+   "Application": {
+    "Name": "BCL Convert"
+   }
+  }
+ }
+]

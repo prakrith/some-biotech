@@ -2,7 +2,7 @@ import requests
 
 from ngs_transfer_basespace.basespace import BaseSpace
 from ngs_transfer_basespace.errors import PermanentError
-from ngs_transfer_basespace.transfer import redact
+from ngs_transfer_basespace.logs import redact
 
 URL = "https://bucket.s3.us-east-1.amazonaws.com/a/b.cbcl?X-Amz-Credential=AKIA%2Fx&X-Amz-Signature=abc"
 

@@ -1,10 +1,8 @@
-"""In-memory BaseSpace and source streams for tests."""
+"""In-memory BaseSpace for the poller tests (the poller is reworked in a later PR)."""
 
 import hashlib
-import io
 
 from ngs_transfer_basespace.basespace import SourceFile
-from ngs_transfer_basespace.uploader import Source
 
 
 def s3_etag(data: bytes, part: int = 5 * 1024 * 1024) -> str:
@@ -53,6 +51,3 @@ class FakeBaseSpace:
     def dataset_files(self, ds_id):
         return iter(self._datasets[ds_id][1])
 
-    def opener(self, f, refresh):
-        data = self.files[f.id]
-        return None, Source(io.BytesIO(data), f.size, s3_etag(data), f.id)
