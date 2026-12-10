@@ -27,10 +27,9 @@ resource "aws_iam_role" "job" {
 }
 
 data "aws_iam_policy_document" "job" {
-  # Write new objects under NGSR*/bs-* only, and read them back to verify/resume.
-  # No delete, retention, legal-hold or governance-bypass permissions.
+  # Write objects under NGSR*/bs-* only (aws s3 sync, the _transfer/ files). No delete.
   statement {
-    sid = "WriteOwnSourceUnits"
+    sid = "WriteOwnProjects"
     actions = [
       "s3:PutObject",
       "s3:GetObject",
@@ -40,18 +39,25 @@ data "aws_iam_policy_document" "job" {
     resources = [local.writable_objects_arn]
   }
 
-  # Lets HEAD on a missing key return 404 instead of 403 (how the job tells "not yet
-  # transferred" from "forbidden"). Exposes key names only, within our own bucket.
+  # aws s3 sync lists the destination to skip files already there (--size-only).
+  # Exposes key names only, within our own bucket.
   statement {
     sid       = "ListNgsRaw"
     actions   = ["s3:ListBucket"]
     resources = [data.aws_s3_bucket.ngs_raw.arn]
   }
 
+  # Claim and finish its project's row (conditional updates). BaseSpace rows only.
   statement {
-    sid       = "ReadBaseSpaceToken"
-    actions   = ["secretsmanager:GetSecretValue"]
-    resources = [aws_secretsmanager_secret.basespace.arn]
+    sid       = "UpdateOwnRows"
+    actions   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+    resources = [data.aws_dynamodb_table.transfers.arn]
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "dynamodb:LeadingKeys"
+      values   = ["basespace"]
+    }
   }
 }
 
@@ -89,6 +95,13 @@ data "aws_iam_policy_document" "execution" {
     sid       = "WriteLogs"
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
     resources = ["${aws_cloudwatch_log_group.transfer.arn}:*"]
+  }
+
+  # Hands the BaseSpace token to the container as BASESPACE_ACCESS_TOKEN (batch.tf secrets).
+  statement {
+    sid       = "ReadBaseSpaceToken"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_secretsmanager_secret.basespace.arn]
   }
 }
 

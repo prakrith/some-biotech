@@ -188,6 +188,10 @@ resource "aws_scheduler_schedule" "poller" {
   description         = "Poll BaseSpace for runs/projects ready to transfer."
   schedule_expression = var.poller_schedule
 
+  # Off until the poller is reworked for the status table: this poller submits jobs with the
+  # old inputs (unit, source_id, run_id), which the reworked transfer job doesn't take.
+  state = "DISABLED"
+
   flexible_time_window {
     mode = "OFF"
   }

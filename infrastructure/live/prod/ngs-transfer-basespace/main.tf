@@ -1,14 +1,14 @@
-# BaseSpace → ngs-raw transfer: one AWS Batch (Fargate) job per BaseSpace run or project.
+# BaseSpace → ngs-raw transfer: one AWS Batch (Fargate) job per BaseSpace project.
 # Layout, rules and IAM pattern: notes/ngs-raw-layout.md. App: services/ngs-transfer-basespace.
 #
 # Shared resources are looked up by name/tag, never via terraform_remote_state:
-#   ngs-raw bucket  ← live/<env>/ngs-data
+#   ngs-raw bucket, ngs-transfers table  ← live/<env>/ngs-data
 #   VPC + subnets   ← live/<env>/network
 
 locals {
   name = "ngs-transfer-basespace"
 
-  # Keys this transfer may write: <NGSR id>/bs-<run|project>-<id>/...
+  # Keys this transfer may write: <NGSR id>/bs-project-<id>/...
   # (`*` in S3 ARNs also matches `/`; the app validates IDs before writing.)
   writable_objects_arn = "${data.aws_s3_bucket.ngs_raw.arn}/NGSR*/bs-*"
 }
@@ -18,6 +18,10 @@ data "aws_caller_identity" "current" {}
 
 data "aws_s3_bucket" "ngs_raw" {
   bucket = "${var.name_prefix}-${var.env}-ngs-raw"
+}
+
+data "aws_dynamodb_table" "transfers" {
+  name = var.transfers_table
 }
 
 data "aws_vpc" "main" {
@@ -71,7 +75,7 @@ resource "aws_secretsmanager_secret" "basespace" {
   #checkov:skip=CKV_AWS_149:Default aws/secretsmanager key is sufficient for one token; revisit with a shared CMK.
   #checkov:skip=CKV2_AWS_57:BaseSpace access tokens can't be rotated through an API; rotate manually (bs auth) and put a new version.
   name        = "ngs-transfer/basespace"
-  description = "BaseSpace API access token (read-only) for the ngs-transfer-basespace Batch job."
+  description = "BaseSpace API access token (read-only) for the ngs-transfer-basespace job and poller."
 }
 
 resource "aws_cloudwatch_log_group" "transfer" {

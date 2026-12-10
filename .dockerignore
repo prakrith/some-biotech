@@ -3,5 +3,4 @@
 !services/ngs-transfer-basespace/pyproject.toml
 !services/ngs-transfer-basespace/uv.lock
 !services/ngs-transfer-basespace/src
-!lims/fixtures
 **/__pycache__

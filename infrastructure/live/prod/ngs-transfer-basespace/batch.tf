@@ -38,10 +38,10 @@ resource "aws_batch_job_queue" "transfer" {
   }
 }
 
-# Submit with:
+# One job per BaseSpace project. The project's row in ngs-transfers must be SUBMITTED, with its
+# ngsr_id (the poller does this; by hand, see the service README). Submit with:
 #   aws batch submit-job --job-queue ngs-transfer-basespace --job-definition ngs-transfer-basespace \
-#     --job-name NGSR001-bs-run-250990772 \
-#     --parameters unit=run,source_id=250990772,run_id=NGSR001
+#     --job-name basespace-401234567 --parameters project_id=401234567
 resource "aws_batch_job_definition" "transfer" {
   name                  = local.name
   type                  = "container"
@@ -50,27 +50,35 @@ resource "aws_batch_job_definition" "transfer" {
 
   # Defaults for Ref::<name> in the command; overridden per job by --parameters.
   parameters = {
-    unit        = ""      # run | project
-    source_id   = ""      # BaseSpace run or project ID
-    run_id      = ""      # LIMS Sequencing Run ID (NGSR###)
-    include_bcl = "false" # run units only: also copy Data/ (BCL/CBCL)
-    overrides   = ""      # path to an ID override file in the image (trial data only)
+    system     = "basespace"
+    project_id = "" # BaseSpace project ID
   }
 
-  # The app exits 2 on permanent failures (bad IDs, checksum mismatch with an existing
-  # object); retrying those can't help. Anything else (network, Fargate capacity) retries,
-  # which is safe because uploads are write-once and verified on resume.
+  # Batch retries only when the container never ran properly (image pull, task start). Once
+  # the job runs, it records its own outcome in the status table (COMPLETE / UNMATCHED /
+  # FAILED); anything that kills it mid-way leaves the row RUNNING for the poller's stuck-row
+  # cleanup. The reason strings are AWS's documented examples; confirm on real AWS.
   retry_strategy {
-    attempts = 3
+    attempts = 2
 
     evaluate_on_exit {
-      on_exit_code = "2"
-      action       = "EXIT"
+      on_reason = "CannotPullContainerError*"
+      action    = "RETRY"
     }
 
     evaluate_on_exit {
-      on_reason = "*"
+      on_reason = "ResourceInitializationError*"
       action    = "RETRY"
+    }
+
+    evaluate_on_exit {
+      on_status_reason = "Task failed to start*"
+      action           = "RETRY"
+    }
+
+    evaluate_on_exit {
+      on_exit_code = "*"
+      action       = "EXIT"
     }
   }
 
@@ -79,14 +87,8 @@ resource "aws_batch_job_definition" "transfer" {
   }
 
   container_properties = jsonencode({
-    image = "${aws_ecr_repository.transfer.repository_url}:${var.image_tag}"
-    command = [
-      "--unit", "Ref::unit",
-      "--source-id", "Ref::source_id",
-      "--run-id", "Ref::run_id",
-      "--include-bcl", "Ref::include_bcl",
-      "--overrides", "Ref::overrides",
-    ]
+    image   = "${aws_ecr_repository.transfer.repository_url}:${var.image_tag}"
+    command = ["--system", "Ref::system", "--project-id", "Ref::project_id"]
 
     jobRoleArn       = aws_iam_role.job.arn
     executionRoleArn = aws_iam_role.execution.arn
@@ -95,6 +97,9 @@ resource "aws_batch_job_definition" "transfer" {
       { type = "VCPU", value = var.job_vcpus },
       { type = "MEMORY", value = tostring(var.job_memory_mib) },
     ]
+
+    # Each dataset is downloaded to /scratch before upload (one at a time).
+    ephemeralStorage = { sizeInGiB = var.job_disk_gib }
 
     # Graviton: cheaper per vCPU-hour; the image is built for arm64.
     runtimePlatform = {
@@ -109,10 +114,17 @@ resource "aws_batch_job_definition" "transfer" {
 
     environment = [
       { name = "NGS_RAW_BUCKET", value = data.aws_s3_bucket.ngs_raw.id },
-      { name = "BASESPACE_SECRET_ID", value = aws_secretsmanager_secret.basespace.name },
+      { name = "TRANSFERS_TABLE", value = data.aws_dynamodb_table.transfers.name },
       { name = "BASESPACE_API_SERVER", value = var.basespace_api_server },
+      # Largest dataset the job accepts: the disk minus room for the image and OS.
+      { name = "MAX_DATASET_GIB", value = tostring(var.job_disk_gib - 10) },
       { name = "AWS_REGION", value = var.region },
       { name = "AWS_DEFAULT_REGION", value = var.region },
+    ]
+
+    # The token reaches the container as the variable bs reads (fetched by the execution role).
+    secrets = [
+      { name = "BASESPACE_ACCESS_TOKEN", valueFrom = aws_secretsmanager_secret.basespace.arn },
     ]
 
     logConfiguration = {
