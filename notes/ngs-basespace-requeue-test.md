@@ -48,8 +48,8 @@ copied into a run we own:
 - All datasets' `QcStatus` stayed `Undefined`.
 - Besides the 32 BSMP datasets, the analysis added:
   - `Undetermined_from_NGSR002`: FASTQs `Undetermined_S0_L001_R1_001.fastq.gz` and `_R2_`,
-    the reads whose barcodes matched no sample. Every BCL Convert run has it; the trial project
-    didn't (its FASTQs were uploaded sample by sample). Its name isn't a BSMP ID, so the design's
+    the reads whose barcodes matched no sample. Both BCL Convert analyses in this test produced
+    one; the trial project had none (its FASTQs were uploaded sample by sample). Its name isn't a BSMP ID, so the design's
     BSMP check now allows `Undetermined`.
   - Five datasets with no FASTQs: `BCL Convert Logs`, `BCL Convert Reports`,
     `BCL Convert Reports for NGSR002_requeue_test`, `ICA Logs (…)` and `Extra Files (…)`. The
@@ -62,7 +62,12 @@ copied into a run we own:
 ## Not covered
 
 - Whether a real instrument run set up for cloud analysis starts BCL Convert by itself after
-  upload. A plain `bs upload run` with a v2 sheet didn't.
+  upload. A plain `bs upload run` with a v2 sheet didn't. Its `[Cloud_Settings]` lacked the keys
+  Illumina says trigger automatic analysis (`Cloud_Workflow`, `BCLConvert_Pipeline`), which is
+  the likely reason; not tested further.
+- How the project is set for a real instrument run. Here it came from the sheet's
+  `[Cloud_Data] ProjectName` on a `bs upload run`; cloud runs are set up in BaseSpace Run
+  Planning instead.
 - The web form's "Override Sample Sheet" only picks a file already in BaseSpace; there's no
   upload. `bs launch application` has no Biosamples/Samples option.
 

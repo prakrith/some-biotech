@@ -7,8 +7,8 @@ are descriptive (text, dropdown, date, entity link), not an export of a Benchlin
 
 ```
 schemas/   entity schemas (registry prefix, fields, entity links)
-fixtures/  basespace-trial.yaml: used only by the current transfer code; goes when the
-           transfer is reworked (notes/ngs-raw-layout.md)
+fixtures/  basespace-trial.yaml: used only by the old poller; goes with the poller rework
+           (notes/ngs-raw-layout.md)
 ```
 
 ## Entities
@@ -31,9 +31,13 @@ fixtures/  basespace-trial.yaml: used only by the current transfer code; goes wh
 
 ## How the IDs leave the LIMS
 
-The Samplesheet Generator workflow should produce sample sheets (and BaseSpace project names)
-with these IDs from the LIMS, so operators don't type them: the NGSR ID at the start of the
-project name, each Biosample ID as the sample sheet's `Sample_ID`.
+The Samplesheet Generator workflow should put these IDs into the run setup from the LIMS, so
+operators don't type them: each Biosample ID as the sample's ID (`Sample_ID`), and a BaseSpace
+project name starting with the NGSR ID. For cloud runs that setup is BaseSpace Run Planning.
+Previously the generator produced a single multi-column CSV with at least `Sample_ID`,
+`Project_ID`, `Index_i7` and `Index_i5` (not the `SampleSheet.csv` format); which tool it was
+imported into is to be confirmed. The transfer only relies on the result in BaseSpace: the
+project name and the FASTQ names.
 
 How the BaseSpace transfer reads and checks these IDs, and where they end up in S3:
 `notes/ngs-raw-layout.md` ("IDs and where they appear").

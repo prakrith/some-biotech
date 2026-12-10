@@ -6,10 +6,10 @@ and the pattern the PacBio/SMRT Link transfer will follow. LIMS IDs: `lims/READM
 > **Status (Dec 2026).** This is the target design. Built and on main (applied to LocalStack
 > only): the ngs-raw bucket and the `ngs-transfers` status table. The statuses (including
 > `WAITING`) are values in a column, so they need no further infrastructure. Not yet built: the
-> transfer job described here and the poller changes. The code on main still follows the
+> transfer job described here (PR #5) and the poller changes (next PR). The code on main still follows the
 > earlier design (a custom Python streaming service; runs and projects; no status table) until
 > those PRs land. Behaviour marked "seen" or "Dec 2026 test" was checked in BaseSpace
-> (`notes/basespace-requeue-test.md`). Nothing has been applied to real AWS.
+> (`notes/ngs-basespace-requeue-test.md`). Nothing has been applied to real AWS.
 
 ## Start here: the transfer status table
 
@@ -25,7 +25,7 @@ of what it could look like on a given day:
 | `basespace` | `401235300` |   | `NGSR008 IGK panel` | `WAITING` |   |   |   |   |   | BaseSpace hasn't finished demultiplexing it yet (BCL Convert still running). If it's still here after 24 hours, an alert goes out. |
 | `basespace` | `378853479` |   | `NextSeq 2000: New England Biolabs…` | `UNMATCHED` |   |   |   |   | project name doesn't start with an NGSR ID | Finished in BaseSpace, but we can't tell which run it is. Waits for someone to fill in the NGSR ID or ignore it. |
 | `basespace` | `401235555` | `NGSR004` | `NGSR004 IGH panel` | `UNMATCHED` |   |   |   |   | FASTQ names aren't BSMP IDs, e.g. `Exp02-07-…` | Right run, wrong sample names. Fix the sample sheet in BaseSpace and requeue. |
-| `basespace` | `401236000` | `NGSR005` | `NGSR005` | `FAILED` | `a7b8…` |   |   |   | dataset `BSMP120` (240 GB) is larger than the job's disk (200 GB) | Something went wrong. Waits for someone to look at it. |
+| `basespace` | `401236000` | `NGSR005` | `NGSR005` | `FAILED` | `a7b8…` |   |   |   | dataset `BSMP120` (240 GiB) is larger than the job's disk allows (190 GiB) | Something went wrong. Waits for someone to look at it. |
 | `basespace` | `401236200` | `NGSR006` | `NGSR006` | `RETRY` |   |   |   |   |   | Someone asked for it to be copied again; the next poll picks it up. |
 | `basespace` | `401237000` | `NGSR007` | `Old run, re-sent by hand` | `PENDING` |   |   |   |   |   | Added by hand (e.g. the name lacked the NGSR ID); the next poll picks it up. |
 | `basespace` | `399000001` |   | `Illumina demo data` | `IGNORED` |   |   |   |   |   | Not ours to transfer. Never looked at again. |
@@ -40,7 +40,8 @@ Columns, in short:
 - **`project_name`**: the project's name in BaseSpace, where the `ngsr_id` normally comes from.
 - **`status`**: where the project is. The rest of this document explains how it moves.
 - **`job_id`**: the AWS Batch job doing (or that did) the copying.
-- **`files`, `bytes`**: filled in when the copy finishes.
+- **`files`, `bytes`**: filled in when the copy finishes (BaseSpace's files; `md5sums.txt` also
+  lists `bs`'s metadata files).
 - **`skipped`**: how many datasets were left out, because they're marked QC Failed or come from
   an older BCL Convert analysis (each one listed in `transfer.json`).
 - **`error`**: why a project is `UNMATCHED` or `FAILED`.
@@ -52,13 +53,14 @@ Following the first project in the example table, `NGSR001 NEB P1 600c` (BaseSpa
 `401234567`). The row is shown as it changes.
 
 **Step 0: before sequencing (people and the LIMS).** The run is registered in the LIMS as
-`NGSR001` and its samples as `BSMP001`, `BSMP002`, …. The sample sheet uses the BSMP IDs as
-`Sample_ID`, and the BaseSpace project name starts with `NGSR001`.
+`NGSR001` and its samples as `BSMP001`, `BSMP002`, …. The run is set up (BaseSpace Run Planning,
+or a sample sheet) with the BSMP IDs as sample IDs and a project name starting with `NGSR001`.
 Row: none yet.
 
-**Step 1: BaseSpace makes the FASTQs.** The run uploads to BaseSpace, and FASTQ generation (the BCL Convert app) fills
-project `401234567` with one dataset per sample (FASTQs named `BSMP001_S1_L001_R1_001.fastq.gz`,
-…). If the poller looks while BCL Convert is still running, it records the project as
+**Step 1: BaseSpace makes the FASTQs.** The run uploads to BaseSpace, and BCL Convert
+(demultiplexing) fills project `401234567` with one dataset per sample (FASTQs named
+`BSMP001_S1_L001_R1_001.fastq.gz`, …), plus `Undetermined`, logs and reports. For a run set up
+for cloud analysis, BCL Convert is expected to start by itself (not yet seen; "To verify"). If the poller looks while BCL Convert is still running, it records the project as
 `WAITING` and checks again each hour (an alert goes out if it's still `WAITING` after 24 hours).
 
 | system | project_id | ngsr_id | project_name | status |
@@ -66,7 +68,7 @@ project `401234567` with one dataset per sample (FASTQs named `BSMP001_S1_L001_R
 | `basespace` | `401234567` |   | `NGSR001 NEB P1 600c` | `WAITING` |
 
 **Step 2: the poller finds it finished (hourly).** The project is finished (every dataset
-uploaded, BCL Convert `Complete`) and its name starts with an NGSR ID. The poller fills in
+uploaded, and BCL Convert's own status is `Complete`) and its name starts with an NGSR ID. The poller fills in
 `ngsr_id`, claims it and submits a transfer job. (A project that's already finished the first time
 the poller sees it goes straight here, without a `WAITING` row.)
 
@@ -115,6 +117,8 @@ this document is the detail behind each step.
 | **BaseSpace project** | Where BaseSpace puts the FASTQs from FASTQ generation (demultiplexing). What we transfer: one project at a time. |
 | **Dataset** | A folder inside a project, usually one sample's FASTQs; reports are datasets too. |
 | **FASTQ generation / BCL Convert** | Turning a run's BCL files into FASTQs (demultiplexing). In BaseSpace it's done by an app: **BCL Convert** (DRAGEN-based, v2 sample sheets) for NextSeq 1000/2000 and NovaSeq X, our instruments; the older **FASTQ Generation** app (v1 sheets) for MiSeq, NextSeq 500/550 and HiSeq. |
+| **Requeue** | Running BCL Convert again on the same run, usually with a corrected sample sheet; the new datasets go into the same project. |
+| **BaseSpace biosample** | BaseSpace's record for each sample ID. With BSMP IDs it has the same name as the LIMS Biosample; in the Dec 2026 test BaseSpace created one per BSMP ID at upload. |
 | **App session** | BaseSpace's name for one analysis: an app (e.g. BCL Convert) run on some input (a run), producing datasets. Has an `ExecutionStatus` such as `Complete`. |
 | **`bs`** | Illumina's BaseSpace command-line tool; it calls the same BaseSpace API our code would. |
 | **Version (S3)** | S3 keeps every copy of a file; overwriting makes a new current version, the old one stays restorable. |
@@ -136,8 +140,8 @@ this document is the detail behind each step.
   Convert reports and logs, an uploaded sample sheet) aren't checked.
 - **Names are never fixed in S3.** If either rule fails, nothing is copied and the project is
   listed as `UNMATCHED` with the reason. A missing NGSR ID is filled in by hand in the status
-  table; wrong FASTQ names are fixed in BaseSpace (correct the sample sheet and re-run FASTQ
-  generation). Then the transfer runs.
+  table; wrong FASTQ names are fixed in BaseSpace (correct the sample sheet and requeue BCL
+  Convert). Then the transfer runs.
 - **Datasets marked QC Failed are skipped, and recorded.** A dataset's QC status in BaseSpace is
   `Undefined`, `QcPassed` or `QcFailed` (the values the API accepts; checked Dec 2026). It
   becomes `QcFailed` in two ways (Illumina KB 7009):
@@ -168,11 +172,11 @@ this document is the detail behind each step.
   turns out to be something else, its datasets are treated as not made by BCL Convert, a requeue
   leaves two datasets with the same name (e.g. `Undetermined_from_NGSR001`), and the
   duplicate-name check stops the job before anything is copied.
-- **Where the project name comes from:** the sample sheet. A `ProjectName` in the sheet's
-  `[Cloud_Data]` section creates that project when the run upload finishes, if it doesn't exist
-  yet (seen in the Dec 2026 test). So the Samplesheet Generator can put the NGSR ID at the start
-  of the project name. Without a project in the sheet, Illumina uses the sheet's `RunName` as
-  the project name (KB 6472; not tested).
+- **Where the project name comes from:** the run's setup. In the Dec 2026 test (a
+  `bs upload run`), the sheet's `[Cloud_Data] ProjectName` created the project when the upload
+  finished. Cloud runs are set up in BaseSpace Run Planning, where the project is chosen; how the
+  Samplesheet Generator's output feeds it is to be confirmed (`lims/README.md`). Without a
+  project, Illumina uses the sheet's `RunName` (KB 6472; not tested).
 
 ## Where files land (key layout)
 
@@ -180,7 +184,7 @@ One folder per dataset, exactly as `bs download dataset` lays it out:
 
 ```
 NGSR001/bs-project-<id>/<dataset name>/<files as in the dataset>
-NGSR001/bs-project-<id>/<dataset name>/<dataset name>_<dataset id>.json   bs metadata
+NGSR001/bs-project-<id>/<dataset name>/<dataset name>_<dataset id>.json   bs metadata (some punctuation dropped)
 NGSR001/bs-project-<id>/_transfer/md5sums.txt                             checksum list
 NGSR001/bs-project-<id>/_transfer/transfer.json                           transfer record
 ```
@@ -201,19 +205,22 @@ NGSR001/bs-project-401234567/ICA Logs (BCL_Convert_4-6-2-d23c4b 2026-12-10 01:48
   projects can never write to the same keys, even under the same NGSR ID. PacBio will use its
   own prefix (defined with that transfer).
 - **Per-dataset folders** keep files exactly as `bs` downloads them, so the job needs no
-  layout rules, and datasets can't overwrite each other (report datasets contain files with
-  the same names, e.g. `_manifest.json`).
+  layout rules, and datasets can't overwrite each other (different datasets contain files with
+  the same name, e.g. `SampleSheet.csv` in both `BCL Convert Reports/` and an uploaded sheet's
+  dataset).
 - **Folder names are BaseSpace's dataset names, unchanged:** samples are plain (`BSMP001`), but
   some BCL Convert log and report datasets have spaces and brackets
   (`ICA Logs (BCL_Convert_4-6-2-d23c4b 2026-12-10 01:48:50Z)`). S3 accepts them; they're left
   as they are so the job needs no renaming rules. (Names and counts in this document's examples
   come from a real BCL Convert requeue test, Dec 2026.)
 - The **bs metadata JSON** records each dataset's app session, project and dates.
-- The job stops before downloading if two datasets in the project share a name.
+- The job stops before downloading if two of the datasets it would copy share a name (after
+  setting aside skipped ones).
 - **Next step (Nextflow):** the samplesheet (`sample,fastq_1,fastq_2`) uses full S3 paths, so the
   folder depth doesn't matter. It's built from `_transfer/md5sums.txt` (not by listing the
-  folder, which can hold leftovers; see "Accepted trade-offs"), which lists every file: `sample` = the BSMP ID at the start of the FASTQ name, R1/R2 paired by file name,
-  leaving out `Undetermined`.
+  folder, which can hold leftovers; see "Accepted trade-offs"), which lists every file:
+  `sample` = the BSMP ID at the start of the FASTQ name, R1/R2 paired by file name, leaving out
+  `Undetermined`.
 
 ## IDs and where they appear
 
@@ -222,12 +229,13 @@ how the transfer uses them.
 
 | ID | Created by | How it gets into BaseSpace | Where it shows up in BaseSpace | In ngs-raw | In the transfer record |
 |---|---|---|---|---|---|
-| NGSR ID (`NGSR001`) | LIMS, when the run is registered | Operator or the Samplesheet Generator puts it at the start of the project name | Start of the project name (read via the API) | First folder: `NGSR001/` | `ngsr_id` in the status table and `transfer.json` |
-| BSMP ID (`BSMP001`) | LIMS, when biosamples are registered | Sample sheet `Sample_ID` | Start of each FASTQ file name (bcl-convert names FASTQs `<Sample_ID>_S<n>_…`); BaseSpace also names the biosample after it | Start of each FASTQ file name | File names in `md5sums.txt` |
+| NGSR ID (`NGSR001`) | LIMS, when the run is registered | Set as the start of the project name in the run's setup (Run Planning or a sample sheet), by the Samplesheet Generator or an operator | Start of the project name (read via the API) | First folder: `NGSR001/` | `ngsr_id` in the status table and `transfer.json` |
+| BSMP ID (`BSMP001`) | LIMS, when biosamples are registered | Sample ID (`Sample_ID`) in the run's setup | Start of each FASTQ file name (BCL Convert names FASTQs `<Sample_ID>_S<n>_…`); BaseSpace also names the biosample and the dataset after it | Dataset folder (`BSMP001/`) and the start of each FASTQ file name | File names in `md5sums.txt` |
 | BaseSpace project ID (`401234567`) | BaseSpace | (BaseSpace's own number) | The project's ID | Second folder: `bs-project-401234567/` | `project_id` in the status table; `source.project_id` in `transfer.json` |
 
 Both LIMS IDs are format-checked before anything is copied: the NGSR ID as below, and every
-FASTQ's sample name must be a BSMP ID, apart from `Undetermined` ("What gets transferred"). Names are never fixed in S3.
+FASTQ's sample name must be a BSMP ID, apart from `Undetermined` ("What gets transferred").
+Names are never fixed in S3.
 
 ### How the NGSR ID is checked
 
@@ -244,9 +252,9 @@ Not checked yet: that the NGSR ID **exists in the LIMS** and is the **right run*
 wrong number, `NGSR002` for `NGSR001`, gets through). Later: look it up in the LIMS, and since
 each Biosample belongs to exactly one run, confirm the FASTQs' BSMP IDs all belong to that NGSR.
 
-### Trial data
+### Test data in BaseSpace
 
-Two BaseSpace projects in the trial account (details: `notes/basespace-requeue-test.md`):
+Three BaseSpace projects in the trial account (details: `notes/ngs-basespace-requeue-test.md`):
 
 - **Illumina's demo project** (378853479, "NextSeq 2000: New England Biolabs NEBNext Immune
   Sequencing Kit on P1 600 cycles kit"): no NGSR ID in the name, and free-text FASTQ sample names
@@ -257,9 +265,12 @@ Two BaseSpace projects in the trial account (details: `notes/basespace-requeue-t
 - **`NGSR002_requeue_test`** (531725311): our copy of the same run, uploaded as run NGSR002 with
   a BSMP sample sheet, demultiplexed by BCL Convert and then requeued with a corrected sheet. It
   follows the rules (NGSR ID, BSMP names, `Undetermined`, reports, an uploaded sheet, QC Failed
-  and older-analysis datasets), so it's the test input for the reworked transfer.
-- The current transfer code on main uses `lims/fixtures/basespace-trial.yaml` to map the demo
-  project's names to fake IDs instead; that goes when the transfer is reworked.
+  and older-analysis datasets), so it's the realistic test input for the reworked transfer. It
+  copies 38 GB, too much for a laptop run.
+- **`NGSR003_e2e_small`** (531783252): two made-up samples (`BSMP001`, `BSMP002`, 1,000 reads
+  each) and an uploaded `SampleSheet.csv`, about 230 KB. The quick end-to-end input for the job.
+- The old poller on main still uses `lims/fixtures/basespace-trial.yaml` to map the demo
+  project's names to fake IDs; it goes with the poller rework.
 
 ## How ngs-raw protects data
 
@@ -286,10 +297,10 @@ PacBio. It answers "what's transferred, running or failed?" and is where people 
 |---|---|---|
 | `system` (partition key) | `basespace` | poller, or by hand |
 | `project_id` (sort key) | `378853479` | poller, or by hand |
-| `ngsr_id` | `NGSR001` (empty while `UNMATCHED`) | poller (from the project name), or by hand |
+| `ngsr_id` | `NGSR001` (empty while `WAITING` or `UNMATCHED`) | poller (from the project name), or by hand |
 | `project_name` | BaseSpace project name | poller |
 | `status` | see below | everyone |
-| `job_id` | Batch job ID | poller |
+| `job_id` | Batch job ID | poller (at submit) and job (when it claims) |
 | `files`, `bytes` | counts | job |
 | `skipped` | number of datasets not copied (`QcFailed`, or from an older BCL Convert analysis) | job |
 | `error` | short reason | job or poller |
@@ -351,15 +362,20 @@ calls (list projects, list a project's datasets). Each poll:
    (demultiplexing) fills the project with one dataset per sample, plus `Undetermined`, reports
    and logs. A BaseSpace project has no status of its own; BaseSpace records each analysis as an
    *app session* with a status (`Running`, then `Complete`). Copying while BCL Convert is still
-   running would miss samples, so a project counts as finished when (one API call listing its
-   datasets, which returns each dataset's app session and its status):
+   running would miss samples, so a project counts as finished when:
    - it has at least one dataset, and
    - every dataset's `UploadStatus` is `Completed`, and
-   - the app session that created each dataset has `ExecutionStatus` `Complete`.
+   - every app session that created one of its datasets has `ExecutionStatus` `Complete`.
+
+   One call lists the project's datasets, which shows which app sessions made them; the poller
+   then asks each of those app sessions for its own status (usually 1–3 calls). That's the
+   field watched going from `Running` to `Complete` in the test; the copy of the status inside
+   the dataset listing was only seen after the analysis had finished.
 
    Seen in the requeue test (Dec 2026):
    - **The project exists before there's anything in it.** It's created, empty, the moment the
-     run upload finishes (from the sheet's project name), long before BCL Convert runs. Hence
+     run upload finishes (in the test, from the sheet's project name), long before BCL Convert
+     runs. Hence
      "at least one dataset".
    - **Datasets appear before the analysis is done.** All of an analysis's datasets appeared
      within a few minutes, but 30 seconds to 6.5 minutes before the analysis was `Complete`.
@@ -377,9 +393,8 @@ calls (list projects, list a project's datasets). Each poll:
 
 Every project the poller sees gets a row straight away, so the table shows everything, including
 projects BaseSpace hasn't finished. `UNMATCHED` is only given to finished projects, which keeps
-it to projects worth a look. Polling
-frequency only affects how soon new data is picked up; duplicate jobs are prevented by the
-claim, not by timing.
+it to projects worth a look. Polling frequency only affects how soon new data is picked up;
+duplicate jobs are prevented by the claim, not by timing.
 
 ## The transfer job
 
@@ -393,20 +408,27 @@ script around standard tools: `bs` (Illumina), `aws` (AWS CLI), `md5sum`. Input:
    `QcStatus` is `QcFailed` and those made by an older BCL Convert analysis than the newest one.
    List the remaining datasets' file names (one quick call per dataset). Before downloading
    anything:
-   - **names:** every FASTQ's sample name must be a BSMP ID or `Undetermined`; if not, set the row to `UNMATCHED`
-     with the reason (e.g. "FASTQ names aren't BSMP IDs: Exp02-07-…") and stop;
-   - **dataset names:** stop if two datasets share a name (they'd share a folder). After the
-     step above this shouldn't happen; if it does, something unexpected is in the project;
-   - **size:** stop if any dataset is larger than the job's disk (see "Size limit").
+   - **names:** every FASTQ's sample name must be a BSMP ID or `Undetermined`; if not, set the
+     row to `UNMATCHED` with the reason (e.g. "FASTQ names aren't BSMP IDs: Exp02-07-…") and
+     stop. The checks below set `FAILED`;
+   - **something to copy:** at least one dataset is left;
+   - **dataset names:** no two share a name (they'd share a folder), and none can't be a folder
+     name (contains `/`, or is `_transfer`). After the step above duplicates shouldn't happen;
+     if they do, something unexpected is in the project;
+   - **finished:** every dataset is uploaded and its analysis `Complete` (a second check, for
+     rows set to `PENDING` or `RETRY` by hand);
+   - **size:** no dataset is larger than the job's disk allows (see "Size limit").
 3. For each dataset, one at a time:
-   1. `bs download dataset -i <id> -o /scratch/<dataset name>`
-   2. Check the downloaded files add up to the size BaseSpace lists for the dataset (catches
-      a cut-off or incomplete download); stop if not
+   1. `bs download dataset --id <id> --output /scratch/<dataset id>` (the ID, since names can
+      contain odd characters)
+   2. Check each file against the size BaseSpace lists for it (catches a cut-off or missing
+      download); stop if any differs
    3. `md5sum` every file, appending to the project's checksum list
-   4. `aws s3 sync /scratch/<dataset name> s3://…/NGSR001/bs-project-<id>/<dataset name>/ --size-only`
-   5. delete `/scratch/<dataset name>`
+   4. `aws s3 sync /scratch/<dataset id> s3://…/NGSR001/bs-project-<id>/<dataset name>/ --size-only`
+   5. delete `/scratch/<dataset id>`
 4. Upload `_transfer/md5sums.txt` and `_transfer/transfer.json`.
-5. Set the row to `COMPLETE` (with file and byte counts), or `FAILED` with the error.
+5. Set the row to `COMPLETE` (with `files`, `bytes` and `skipped`), or `UNMATCHED` / `FAILED`
+   with the reason.
 
 Why one dataset at a time: because `bs` downloads to disk before upload, the datasets being
 copied at once must fit on the job's disk (up to 200 GiB), and projects reach hundreds of GB and
@@ -423,8 +445,9 @@ files that is practically impossible.
 ### Size limit
 
 A Fargate job's disk is 21–200 GiB, set in the job definition (AWS Batch API reference; the
-ECS default is 20 GiB). The job uses up to 200 GiB, so **each dataset must be under ~200 GiB**.
-A larger dataset marks the row `FAILED: dataset too large`. Cost: Fargate bills only disk above
+ECS default is 20 GiB). The job gets 200 GiB (`job_disk_gib`), and accepts datasets up to
+**190 GiB** (the disk minus room for the image and system). A larger dataset marks the row
+`FAILED` ("dataset … is larger than the job's disk allows"). Cost: Fargate bills only disk above
 the 20 GiB default, about $0.00011 per GB-hour in us-east-1 (x86 and ARM alike), so an extra
 180 GiB for a 3-hour job is about $0.06 (Fargate pricing page, converted from its per-second
 rate; Batch adds no charge of its own). Fallback if large datasets become common:
@@ -433,8 +456,8 @@ the previous job), changing only the compute environment.
 
 ### Integrity checks
 
-- **Download (BaseSpace → job):** HTTPS, plus the job's own size check (downloaded files must
-  add up to the size BaseSpace lists for the dataset). `bs` has no checksum option and its logs
+- **Download (BaseSpace → job):** HTTPS, plus the job's own size check (each downloaded file
+  must match the size BaseSpace lists for it). `bs` has no checksum option and its logs
   show no verification, so it can't be assumed to verify contents. Optional extra for FASTQs:
   `gzip -t` checks each `.fastq.gz` file's built-in checksum.
 - **Upload (job → S3):** the AWS CLI sends a CRC64NVME checksum on every upload by default and
@@ -464,17 +487,19 @@ the previous job), changing only the compute environment.
 
 | Problem | Handled by |
 |---|---|
-| A download drops | `bs --retry` (retries failed calls) |
+| A download drops | `bs` retries failed calls itself (always on in 1.7.1) |
 | An upload or AWS API call fails transiently | AWS CLI default retries |
-| The job never really ran, or AWS stopped it (image pull, capacity, task stopped) | **Batch retries the job** (about 2 attempts, only for these infrastructure reasons) |
+| The container never started properly (image pull, task start) | **Batch retries the job** (2 attempts, only for these reasons) |
+| The container was stopped mid-run (AWS stopped the task, out of memory, timeout) | The row is left `RUNNING`; the poller marks it `FAILED` (rule 4) and a person sets `RETRY` |
+| No capacity to run it yet | Not a failure: the job waits in the queue |
 | The job gives up (bad credentials, dataset too large, a command keeps failing) | Row → `FAILED`; someone decides what to do |
-| The job died without updating its row | The poller marks it `FAILED` (rule 4) |
+| The job ended without updating its row | The poller marks it `FAILED` (rule 4) |
 
 ## Alerts
 
 Projects that need a person (`UNMATCHED`, `FAILED`, or `WAITING` for more than 24 hours) only
-get fixed if someone notices, so the
-design includes a minimal email alert, using standard AWS pieces:
+get fixed if someone notices, so the design includes a minimal email alert, using standard AWS
+pieces:
 
 ```
 poller logs counts ──► CloudWatch metric filter ──► CloudWatch alarm ──► SNS topic ──► email
@@ -483,9 +508,10 @@ poller logs counts ──► CloudWatch metric filter ──► CloudWatch alarm
 - At the end of every poll the poller logs how many rows are `UNMATCHED`, how many are
   `FAILED`, and how many have been `WAITING` for more than 24 hours (one log line). A
   CloudWatch *metric filter* turns that line into a number.
-- **Alarm 1, "needs attention":** fires when any of those counts is above 0. It emails once when it goes
-  into alarm, and again when everything is cleared (it doesn't repeat hourly). A second project
-  needing attention while the alarm is already on doesn't send another email; the table shows everything that's waiting.
+- **Alarm 1, "needs attention":** fires when any of those counts is above 0. It emails once
+  when it goes into alarm, and again when everything is cleared; it doesn't repeat while
+  something stays broken. A second project needing attention while the alarm is already on
+  doesn't send another email; the table shows everything that's waiting.
 - **Alarm 2, "poller broken":** fires when the poller Lambda reports errors, since nothing moves if
   the poller itself fails.
 - Both alarms send to one SNS topic with an email subscription (the address is a Terraform
@@ -493,14 +519,15 @@ poller logs counts ──► CloudWatch metric filter ──► CloudWatch alarm
 
 ## Manual actions
 
-The alert email points here. Edit rows in the DynamoDB console (Explore items) or with `aws dynamodb update-item`.
+The alert email points here. Edit rows in the DynamoDB console (Explore items) or with
+`aws dynamodb update-item`.
 
 | To... | Do this |
 |---|---|
 | See what's transferred / running / failed | Look at the table |
 | Retry a failure, or redo a finished transfer (e.g. files regenerated in BaseSpace) | Set `status = RETRY` |
 | `UNMATCHED`: project name lacks the NGSR ID | Fill in `ngsr_id` and set `status = PENDING` (renaming the project in BaseSpace doesn't help: the poller doesn't re-read `UNMATCHED` rows) |
-| `UNMATCHED`: FASTQs not named with BSMP IDs | Requeue BCL Convert with a corrected sheet (only the run's owner can, KB 1321; use your own BaseSpace login, not the transfer's read-only token). 1. Correct the v2 sample sheet: `Sample_ID` = BSMP IDs, keep `[Cloud_Data] ProjectName`. 2. Upload it into the project, since the web form can only pick a file already in BaseSpace: `bs upload dataset -p <project id> -t common.files SampleSheet.csv`. 3. Launch BCL Convert on the run with that sheet: in the web UI (Run = the run, input Biosamples, Override Sample Sheet = the uploaded file), or `bs launch application -i <BCL Convert app id> -o "app-session-name:<name>" -o run_folder:<run id> -o sample_sheet:<file id>` (app ID 19017999 = BCL Convert 4.6.2000, Dec 2026). NextSeq 1000/2000 runs can't use Status → Requeue. BaseSpace marks the old sample datasets QC Failed itself. 4. Once BCL Convert is `Complete`, set `status = PENDING`. |
+| `UNMATCHED`: FASTQs not named with BSMP IDs | Requeue BCL Convert with a corrected sheet (only the run's owner can, KB 1321; use your own BaseSpace login, not the transfer's read-only token). 1. Correct the v2 sample sheet: `Sample_ID` = BSMP IDs, keep `[Cloud_Data] ProjectName` (in the test, the requeue's new FASTQs went to the project named there). 2. Upload it into the project, since the web form can only pick a file already in BaseSpace: `bs upload dataset -p <project id> -t common.files SampleSheet.csv`. 3. Launch BCL Convert on the run with that sheet: in the web UI (Run = the run, input Biosamples, Override Sample Sheet = the uploaded file), or `bs launch application -i <BCL Convert app id> -o "app-session-name:<name>" -o run_folder:<run id> -o sample_sheet:<file id>` (app ID 19017999 = BCL Convert 4.6.2000, Dec 2026). NextSeq 1000/2000 runs can't use Status → Requeue. BaseSpace marks the old sample datasets QC Failed itself. 4. Once BCL Convert is `Complete`, set `status = PENDING`. |
 | `WAITING` for more than 24 hours | Look at the project's BCL Convert analysis in BaseSpace; fix the cause and requeue. Nothing to edit in the table: the poller picks it up once BCL Convert is `Complete`. If it will never be demultiplexed (e.g. a test upload), set `status = IGNORED` |
 | A project that isn't ours to transfer | Set `status = IGNORED` |
 | Transfer a project before the poller has seen it | Add a row: `system = basespace`, `project_id = <id>`, `ngsr_id = NGSR…`, `status = PENDING` |
@@ -511,7 +538,7 @@ The alert email points here. Edit rows in the DynamoDB console (Explore items) o
 Each transfer stack owns its roles; grants live on roles, never in the bucket policy.
 
 - **Job role:** write and read objects under `NGSR*/bs-*` in ngs-raw (no delete); list the
-  bucket; update its own rows in `ngs-transfers`.
+  bucket; update its own rows in `ngs-transfers` (BaseSpace rows only).
 - **Execution role** (starts the container): pull the image, write logs, and read the BaseSpace
   token secret, which Batch passes to the container as `BASESPACE_ACCESS_TOKEN` (the variable
   `bs` reads).
@@ -540,9 +567,14 @@ PacBio transfer has to settle this.
   Convert by itself after upload, and what app name that analysis shows (it must contain "BCL
   Convert" for the newest-analysis rule). Illumina: auto-launch is driven by the sample sheet's
   `[Cloud_Settings]` (`Cloud_Workflow`, `BCLConvert_Pipeline`), normally written by Run Planning.
+- **How a real run's project name and sample IDs are set.** Cloud runs are set up in BaseSpace
+  Run Planning; confirm the format the Samplesheet Generator produces for it (previously a
+  multi-column CSV with `Sample_ID`, `Project_ID`, `Index_i7`, `Index_i5`) and that the project
+  name carries the NGSR ID.
 - **Real AWS.** Nothing has been applied to a real account; Batch and ECR are checked only by
-  Terraform validation (not in the LocalStack license used). The exact Fargate stop reasons
-  that should trigger a Batch retry are confirmed when building.
+  Terraform validation (not in the LocalStack license used). Only real AWS can confirm the
+  job's 200 GiB disk, the token handed to the container, and the start-up failure reasons
+  Batch retries (AWS's documented examples for now).
 
 ### Accepted trade-offs
 
@@ -555,6 +587,13 @@ PacBio transfer has to settle this.
   or renamed keeps its old folder in S3, because the job can't delete. So **`md5sums.txt` is
   the list of current files**; anything in the project folder that isn't on it is left over
   from an earlier copy.
+- **A requeue started before the first copy:** while BCL Convert is being requeued, the project
+  still looks finished with the old output for about 30 minutes (in the test: relaunched 01:48,
+  nothing changed in the project until 02:19, when the old datasets were marked QC Failed). If
+  the project has no row yet and a poll lands in that window, the old output is copied and the
+  row becomes `COMPLETE` (or `UNMATCHED` if its names were wrong). Names-right-but-data-wrong,
+  as in the test's first run, passes every check. Fix: after the requeue finishes, set `RETRY`;
+  the newest-analysis rule then copies the new output.
 - **`WAITING` alert noise:** a project that will never be finished (e.g. a test upload nobody
   demultiplexes) keeps the alert on until someone sets it to `IGNORED`.
 - **Download contents aren't verified against a BaseSpace checksum** (`bs` offers none); size is
@@ -574,6 +613,13 @@ PacBio transfer has to settle this.
   tell that an expected sample has no FASTQ at all (e.g. zero reads). With a LIMS API, compare
   the BSMPs registered to the NGSR with the FASTQs present, and decide then whether a gap stops
   the transfer or is recorded in `transfer.json`.
+- **Warn on a large `Undetermined`.** Record the share of FASTQ bytes in `Undetermined` in
+  `transfer.json` and alert when it's large (e.g. over 50%), a sign of a wrong sample sheet.
+  The test's first run (barcodes reversed) had 41 GB `Undetermined` and near-empty samples, and
+  every transfer check passed.
+- **Check downloads against BaseSpace's fingerprint.** Each file has an `ETag` (Illumina's S3
+  multipart ETag). Main's old streaming code (`hashing.py`) recomputed and compared it; doing the
+  same after `bs download` would turn the size check into a content check.
 - **Parallel datasets.** If one dataset at a time proves too slow, copy several at once (as many as
   fit on the disk together, e.g. four when the largest is 40 GB), or download the next dataset
   while the current one uploads.
