@@ -13,7 +13,7 @@ from ngs_transfer_basespace.job import Stop, check_datasets, select_datasets
 
 # Project NGSR002_requeue_test (Dec 2026): BCL Convert run with a bad sample sheet, the
 # corrected sheet uploaded with `bs upload dataset`, then BCL Convert requeued. User fields
-# removed. notes/basespace-requeue-test.md.
+# removed. notes/ngs-basespace-requeue-test.md.
 REAL = json.loads((Path(__file__).parent / "data/ngsr002_datasets.json").read_text())
 FIRST, REQUEUE = "984634687", "984730747"
 GIB = 1024**3
