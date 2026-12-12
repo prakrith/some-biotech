@@ -8,3 +8,4 @@
   - sequencing-raw
 - Amplicon annotation
   - sequencing-processed
+- Seqera
